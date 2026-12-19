@@ -188,6 +188,12 @@ def test_explain_flag_adds_xai(tmp_path, monkeypatch):
             assert created.status_code == 202
             wait_completed(c, created.json()["scan_id"], headers)
         assert seen == [True, False]
+        # "brand_lookup": false reaches the service; without it the service is called as before
+        options = []
+        monkeypatch.setattr(svc, "scan_url", lambda url, **kwargs: options.append(kwargs) or {"url": url})
+        for body in ({"url": "https://a.org", "brand_lookup": False}, {"url": "https://a.org", "explain": True, "brand_lookup": False}, {"url": "https://a.org"}):
+            wait_completed(c, c.post("/api/v1/scans", json=body, headers=headers).json()["scan_id"], headers)
+        assert options == [{"brand_lookup": False}, {"explain": True, "brand_lookup": False}, {}]
 
 
 def test_xai_failure_does_not_fail_prediction(tmp_path):

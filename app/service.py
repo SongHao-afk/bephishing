@@ -164,7 +164,7 @@ class UPIGService:
             result['brand_analysis'] = {'status': 'UNAVAILABLE'}
         return result
 
-    def scan_url(self, url: str, explain: bool = False):
+    def scan_url(self, url: str, explain: bool = False, brand_lookup: bool = True):
         """Runs in a single background worker thread. Untrusted HTML never persists.
 
         With ``explain`` the XAI runs inside the temporary folder, on the same HTML and screenshot that were scored.
@@ -204,7 +204,12 @@ class UPIGService:
                 result["xai"] = self._explain(url, html, screenshot)
             # The temporary folder is deleted on exit: keep a JPEG copy so the app can show what was captured.
             preview = self._screenshot_preview(crawl.get("screenshot"))
-        result = self._attach_brand_analysis(result, url)
+        # Without brand_lookup (automatic scans of every page a user opens) only the model runs.
+        if brand_lookup:
+            result = self._attach_brand_analysis(result, url)
+        else:
+            result['brand_analysis'] = None
+            result['brand_lookup_skipped'] = True
         if preview:
             result[SCREENSHOT_KEY] = preview
         return result

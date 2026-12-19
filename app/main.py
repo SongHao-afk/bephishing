@@ -34,6 +34,8 @@ class URLPayload(BaseModel):
                                              "Shapley, Integrated Gradients, signed Grad-CAM, RAG query candidates); "
                                              "adds about 1-2 s. Scans also get a Vietnamese explanation for normal "
                                              "users: see result.explanation_url")
+    brand_lookup: bool = Field(True, description="false = model result only, no Brand Lookup and no BKB proposal "
+                                                 "(for automatic scans of every page a user opens)")
 
 
 class BKBCheckPayload(BaseModel):
@@ -163,7 +165,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
         except UnsafeURL as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         try:
-            return app.state.scans.submit(url, explain=payload.explain)
+            return app.state.scans.submit(url, explain=payload.explain, brand_lookup=payload.brand_lookup)
         except QueueFull as exc:
             raise HTTPException(status_code=429, detail=str(exc), headers={"Retry-After": "10"}) from exc
 
