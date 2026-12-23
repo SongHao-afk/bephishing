@@ -9,9 +9,12 @@
   the page again. When there is none, the explanation says so instead of inventing a reason;
 * ``advice``: what to do, and ``technical``: the numbers, for the collapsed section of the app.
 
-``source_request`` then sends only fixed questions (``upig-rag-request-v2``: one per sign, never text or the address of
-the scanned page) to RAGCLAUDE ``POST /api/explain``, which answers with one sentence from a trusted document for each,
-translated to Vietnamese, and its link. ``merge_sources`` puts them next to the signs. Without the RAG service the
+``source_request`` then sends one fixed question per sign (``upig-rag-request-v2``, with the sign's code) to RAGCLAUDE
+``POST /api/explain``, plus ``scan``: the decision, the XAI numbers and the words of each sign's parts, so the RAG
+service can search for what THIS page shows (OTP, Zalo, a brand...) without a route back to this server. The address,
+links and form targets are never sent. It answers with one sentence from a trusted document for each sign, translated
+to Vietnamese, its link and ``observed`` (what the page showed for that sign). ``merge_sources`` puts them next to the
+signs. Without the RAG service the
 explanation is still complete; it only has no sources. Nothing here changes the U-PIG decision.
 """
 from __future__ import annotations
@@ -33,6 +36,7 @@ RESULT_SCHEMA = "upig-rag-explanation-v2"
 MAX_RESPONSE_BYTES = 512 * 1024
 MAX_FACTS = 4
 MAX_SOURCED_SIGNS = 5      # the RAG service takes a few seconds per question
+SCAN_PIECE_KINDS = {"title", "body", "meta", "host", "input"}   # never links or form targets: they can carry tokens
 HIGH_LEVEL = 0.8
 STRONG, MEDIUM = 3.0, 1.0  # logits, for the influence words
 
@@ -269,14 +273,43 @@ def build_explanation(result: dict) -> dict | None:
 
 
 # -------------------------------------------------------------------------------------------------- sources
-def source_request(explanation: dict, case_id: str = "") -> dict:
-    """Questions for the RAG service. Fixed texts only: no page text, no address."""
+def scan_context(result: dict) -> dict:
+    """What the RAG service reads to search for this page: the decision, the XAI numbers and the words of the signs.
+
+    Each sign keeps at most 6 parts of 200 characters, of the kinds in SCAN_PIECE_KINDS. The RAG service only looks
+    for known words in them (one-time password, banking, Zalo, a brand of its local catalogue)."""
+    xai = result.get("xai") or {}
+    signs = []
+    for s in (xai.get("signs") or {}).get("signs") or []:
+        if not isinstance(s, dict) or s.get("code") not in BY_CODE:
+            continue
+        pieces = [{"kind": p["kind"], "text": _clean(str(p.get("text") or ""), 200)} for p in s.get("pieces") or []
+                  if isinstance(p, dict) and p.get("kind") in SCAN_PIECE_KINDS][:6]
+        signs.append({"code": s["code"], "used": s.get("used") is True, "effect": _num(s.get("effect")),
+                      "pieces": pieces})
+    decision = xai.get("decision") or {}
+    return {
+        "prediction": result.get("prediction"), "phishing_probability": _num(result.get("phishing_probability")),
+        "threshold": _num(result.get("threshold")), "features_used": result.get("features_used"),
+        "xai": {**{k: xai[k] for k in ("status", "ig_quality_ok", "nodes", "relations", "features", "top_features")
+                   if k in xai},
+                "decision": {k: decision[k] for k in ("visual_adjustment_logit", "screenshot_changed_decision")
+                             if k in decision},
+                "signs": {"signs": signs}},
+    }
+
+
+def source_request(explanation: dict, case_id: str = "", result: dict | None = None) -> dict:
+    """Questions for the RAG service: fixed texts with the sign's code, and the scan when it is given."""
     items = []
     if explanation["label"] == "PHISHING":
-        items = [{"id": e["id"], "query": BY_CODE[e["code"]].query}
+        items = [{"id": e["id"], "query": BY_CODE[e["code"]].query, "code": e["code"]}
                  for e in explanation["reasons"] + explanation["facts"] if BY_CODE[e["code"]].query][:MAX_SOURCED_SIGNS]
     items.append({"id": ADVICE_ID, "query": ADVICE_QUERIES[explanation["label"]]})
-    return {"schema_version": REQUEST_SCHEMA, "case_id": case_id, "language": "vi", "items": items}
+    request = {"schema_version": REQUEST_SCHEMA, "case_id": case_id, "language": "vi", "items": items}
+    if result is not None:
+        request["scan"] = scan_context(result)
+    return request
 
 
 def _text(value, limit: int) -> str | None:
@@ -302,7 +335,8 @@ def clean_sources(data) -> dict:
         key, quote, title, url = (_text(item.get("id"), 8), _text(item.get("quote"), 1200),
                                   _text(item.get("title"), 200), _link(item.get("url")))
         if key and quote and title and url:
-            items[key] = {"title": title, "url": url, "quote": quote, "text": _text(item.get("vi"), 1200)}
+            items[key] = {"title": title, "url": url, "quote": quote, "text": _text(item.get("vi"), 1200),
+                          "observed": _text(item.get("observed"), 300)}
     return {"items": items, "generator": _text(data.get("generator"), 80)}
 
 

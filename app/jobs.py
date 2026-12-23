@@ -93,7 +93,7 @@ class ScanManager:
                 job.update(status="completed", result=result, completed_at=iso_now(),
                            _updated=time.monotonic())
             if ask:
-                self.explain_executor.submit(self._add_sources, job_id, explanation)
+                self.explain_executor.submit(self._add_sources, job_id, explanation, result)
             if self.archive is not None:
                 self.archive.submit(job_id, url, result, shot, explanation)
         except Exception as exc:
@@ -119,10 +119,10 @@ class ScanManager:
             if job and "_explanation" in job:
                 job["_explanation"].update(state)
 
-    def _add_sources(self, job_id: str, explanation: dict):
+    def _add_sources(self, job_id: str, explanation: dict, result: dict | None = None):
         self._set_explanation(job_id, status="running")
         try:
-            sources = self.explainer.sources(source_request(explanation, job_id))
+            sources = self.explainer.sources(source_request(explanation, job_id, result))
             self._set_explanation(job_id, status="completed", explanation=merge_sources(explanation, sources))
         except Exception as exc:
             log.warning("No sources for the explanation of scan %s: %s", job_id, type(exc).__name__)

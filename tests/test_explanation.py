@@ -149,11 +149,22 @@ def test_no_explanation_without_usable_xai():
 
 
 def test_rag_request_has_fixed_questions_only():
-    e = build_explanation(scan_result(*CRYPTO, label="PHISHING", p=0.48))
+    result = scan_result(*CRYPTO, label="PHISHING", p=0.48)
+    e = build_explanation(result)
     req = source_request(e, "a" * 32)
     assert req["schema_version"] == "upig-rag-request-v2" and req["case_id"] == "a" * 32
     assert [i["id"] for i in req["items"]] == ["S2", "S3", "A1"]  # the TLD already has its statistics
-    assert "dut" not in str(req) and "virtual money" not in str(req) and "t.me" not in str(req)
+    assert [i.get("code") for i in req["items"]] == ["investment", "messaging", None]
+    assert "dut" not in str(req) and "virtual money" not in str(req) and "t.me" not in str(req) and "scan" not in req
+    # with the scan: the words of the signs and the numbers, never the address, links or a form target
+    full = source_request(e, "a" * 32, result)
+    assert full["items"] == req["items"] and full["scan"]["prediction"] == "PHISHING"
+    assert full["scan"]["xai"]["nodes"][0]["node"] == "HOST"
+    signs = {s["code"]: s for s in full["scan"]["xai"]["signs"]["signs"]}
+    assert signs["messaging"]["pieces"] == [{"kind": "body", "text": "Open Telegram"}]
+    assert signs["investment"]["pieces"][0]["text"] == "Returns shown are from virtual money."
+    for token in ("dut", "t.me", "secret", "\u202e", "trade_bot"):
+        assert token not in str(full)
     benign = source_request(build_explanation(scan_result()))
     assert [i["id"] for i in benign["items"]] == ["A1"] and "address" in benign["items"][0]["query"]
 
@@ -170,8 +181,11 @@ def rag_body(**kw):
 
 
 def test_sources_are_cleaned_and_merged():
-    sources = clean_sources(rag_body())
+    body = rag_body()
+    body["items"][0]["observed"] = "Trên trang này: nhắc tới tiền số; có 1 liên kết ra ngoài."
+    sources = clean_sources(body)
     assert set(sources["items"]) == {"S2", "A1"}  # no http(s) link: dropped
+    assert sources["items"]["S2"]["observed"].startswith("Trên trang này") and sources["items"]["A1"]["observed"] is None
     e = build_explanation(scan_result(*CRYPTO, label="PHISHING", p=0.48))
     out = merge_sources(e, sources)
     assert out["sources_status"] == "completed" and e["sources_status"] == "pending"
@@ -273,7 +287,7 @@ def test_scan_with_explain_gets_an_explanation(tmp_path, monkeypatch):
         body = wait_for(c, job["result"]["explanation_url"], lambda b: b["status"] == "completed")
         assert body["explanation"]["sources_status"] == "completed" and body["error"] is None
         assert body["explanation"]["reasons"][1]["source"]["title"] == "Investment Scams"
-        assert fake.requests[0]["case_id"] == job_id
+        assert fake.requests[0]["case_id"] == job_id and fake.requests[0]["scan"]["prediction"] == "PHISHING"
         assert c.get(f"/api/v1/scans/{'f' * 32}/explanation").status_code == 404
         assert c.get("/api/v1/scans/not-an-id/explanation").status_code == 404
 
