@@ -223,6 +223,14 @@ sub-folder per scan named `<UTC time>_<host>_<PHISHING|BENIGN>_<scan id>`:
 - `data.txt`: scan id, time, URL, the prediction and score, which inputs were used, the brand lookup and BKB check,
   the Vietnamese explanation's headline and signs, then the whole result as JSON (without the XAI arrays and logos);
 - `screenshot.jpg`: the page as the crawler captured it, when there is one.
+- `result.json` and `logo_1.png` ...: the result and its explanation for programs, and the brand logos as images.
+
+`GET /api/v1/scans/{scan_id}/archive` reads a scan back from its folder (`{scan_id, url, scanned_at, result,
+explanation, screenshot}`, logos and screenshot as data URIs), so the web app's history can show an old scan in full
+after the backend dropped it from memory. It needs the current `tools/drive_archive.gs` deployed (Deploy -> Manage
+deployments -> edit -> New version) and the file `DRIVE_ARCHIVE_INDEX` (default `data/drive_archive_index.json`),
+which remembers each scan's Drive folder; scans archived before this cannot be read back. With RAG sources on, the
+Drive copy is written after the sources arrive, so it holds the finished explanation.
 
 Drive is written through an Apps Script web app the folder's owner deploys once, so the backend keeps no Google
 credentials: follow the steps at the top of `tools/drive_archive.gs`, then set `DRIVE_ARCHIVE_URL` (the web app URL)
