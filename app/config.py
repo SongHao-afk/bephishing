@@ -49,6 +49,8 @@ class Settings:
     rag_explain_timeout_seconds: float = 240
     # Same value as RAG_API_KEY on the RAG machine; needed when RAG runs on another machine.
     rag_explain_api_key: str = field(default="", repr=False)
+    # Ask the RAG service's LLM whether each keyword sign really means what its name says, before the explanation.
+    rag_check_signs: bool = True
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -86,4 +88,5 @@ class Settings:
             rag_explain_url=os.getenv("RAG_EXPLAIN_URL", "").strip(),
             rag_explain_timeout_seconds=max(5.0, float(os.getenv("RAG_EXPLAIN_TIMEOUT_SECONDS", 240))),
             rag_explain_api_key=os.getenv("RAG_EXPLAIN_API_KEY", "").strip(),
+            rag_check_signs=_bool("RAG_CHECK_SIGNS", True),
         )

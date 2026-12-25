@@ -4,7 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.explanation import RagExplainer, build_explanation, clean_sources, merge_sources, source_request
+from app.concepts import BY_CODE
+from app.explanation import (RagExplainer, apply_sign_check, build_explanation, clean_sign_check, clean_sources,
+                             merge_sources, sign_check_request, source_request)
 from app.main import create_app
 
 
@@ -233,11 +235,88 @@ def test_rag_client_sends_the_key_and_disables_bad_urls():
     assert not RagExplainer(Settings(rag_explain_url="file:///etc/passwd")).available()
 
 
+# ----------------------------------------------------------------------------- sign check
+MENU = "Current Issue Archives Indexing Fees / APC Reviewers Special Issues Computer Vision Conference (CVC)"
+
+
+def test_cvc_is_a_card_code_only_in_an_input_box():
+    card = BY_CODE["payment_info"]
+    assert not card.match("body", MENU)                               # thesai.org: a conference, not a card code
+    assert card.match("input", "text cvc CVC") and card.match("body", "Enter your card number and CVV")
+    assert card.match("body", "Nhập mã CVC của thẻ") and not card.match("link", "https://x.test/cvv")
+
+
+def test_a_payment_word_without_a_box_is_only_mentioned():
+    e = build_explanation(scan_result(sign("payment_info", 0.22, False, [piece("body", "Pay by credit card")]),
+                                      sign("odd_tld", 1.0, True, [piece("host", "xyz")]), label="PHISHING", p=0.84))
+    assert codes(e["facts"]) == []                                    # mentioned and not used: no line at all
+    e = build_explanation(scan_result(sign("payment_info", 1.2, True, [piece("body", "Pay by credit card")]),
+                                      label="PHISHING", p=0.84))
+    assert e["reasons"][0]["title"] == "Nhắc tới thẻ ngân hàng hoặc giấy tờ tuỳ thân"
+    e = build_explanation(scan_result(sign("payment_info", 1.2, True, [piece("input", "tel cardnumber Card number")]),
+                                      label="PHISHING", p=0.84))
+    assert e["reasons"][0]["title"] == "Hỏi số thẻ ngân hàng hoặc giấy tờ tuỳ thân"
+
+
+SAI = scan_result(sign("investment", 0.6, True, [piece("body", "The journal charges an Article Processing Charge; "
+                                                               "deposit the fee after acceptance")]),
+                  sign("urgency", 0.3, False, [piece("body", "Submission ends today")]),
+                  sign("odd_tld", 1.0, True, [piece("host", "xyz")]),
+                  sign("messaging", 0.2, False, [piece("link", "https://t.me/sai"), piece("body", "Telegram channel")]),
+                  label="PHISHING", p=0.84)
+
+
+def test_sign_check_request_sends_only_the_matched_words():
+    req = sign_check_request(SAI)
+    assert req["schema_version"] == "upig-sign-check-v1"
+    assert [s["code"] for s in req["signs"]] == ["investment", "urgency", "messaging"]   # never the address
+    assert req["signs"][0]["pieces"][0] == {"kind": "body", "matched": "deposit",
+                                            "text": "The journal charges an Article Processing Charge; deposit the "
+                                                    "fee after acceptance"}
+    assert req["signs"][2]["pieces"] == [{"kind": "body", "matched": "Telegram", "text": "Telegram channel"}]
+    long = scan_result(sign("urgency", 0.3, False, [piece("body", "x " * 400 + "act now" + " y" * 400)]),
+                       label="PHISHING", p=0.9)
+    text = sign_check_request(long)["signs"][0]["pieces"][0]["text"]
+    assert len(text) == 400 and "act now" in text
+    assert sign_check_request(scan_result(sign("odd_tld", 1.0, True, [piece("host", "xyz")]))) is None
+    assert sign_check_request({**SAI, "prediction": "BENIGN"}) is None
+
+
+def test_the_llm_can_only_take_signs_away():
+    with pytest.raises(ValueError):
+        clean_sign_check({"signs": {}})
+    check = clean_sign_check({"schema_version": "upig-sign-check-v1", "model": "qwen2.5:3b-instruct",
+                              "signs": {"investment": {"verdict": "mentions"}, "urgency": {"verdict": "no"},
+                                        "odd_tld": {"verdict": "no"}, "messaging": {"verdict": "maybe"},
+                                        "wallet": {"verdict": "asks"}}})
+    assert check["verdicts"] == {"investment": "mentions", "urgency": "no", "wallet": "asks"}
+    checked = apply_sign_check(SAI, {**check, "verdicts": {**check["verdicts"], "odd_tld": "no"}})
+    left = checked["xai"]["signs"]["signs"]
+    assert [s["code"] for s in left] == ["investment", "messaging"] and "check" not in SAI["xai"]["signs"]
+    e = build_explanation(checked)
+    assert codes(e["reasons"]) == ["investment"] and e["reasons"][0]["influence"] == "weak"
+    assert e["reasons"][0]["title"] == "Nhắc tới đầu tư, lợi nhuận hoặc nạp tiền"
+    assert codes(e["facts"]) == ["messaging"]
+    line = next(t for t in e["technical"] if t["label"].startswith("Kiểm tra lại"))
+    assert "qwen2.5:3b-instruct" in line["label"] and "Hối thúc" in line["value"] and "Mời đầu tư" in line["value"]
+    assert not any(t["label"] == "Thử bỏ tất cả dấu hiệu trên" for t in e["technical"])
+
+
 # ----------------------------------------------------------------------------- API
 class FakeExplainer:
-    def __init__(self, fail=False):
+    def __init__(self, fail=False, check=None):
         self.fail = fail
         self.requests = []
+        self.check = check                  # verdicts by code; None = the check is off
+        self.check_enabled = check is not None
+        self.checks = []
+
+    def check_signs(self, request):
+        self.checks.append(request)
+        if self.check == "fail":
+            raise TimeoutError("LLM took too long")
+        return clean_sign_check({"schema_version": "upig-sign-check-v1", "model": "qwen",
+                                 "signs": {k: {"verdict": v} for k, v in self.check.items()}})
 
     def available(self):
         return True
@@ -317,3 +396,22 @@ def test_explanation_without_a_rag_service(tmp_path, monkeypatch):
         body = c.get(job["result"]["explanation_url"]).json()
         assert body["status"] == "completed" and body["explanation"]["sources_status"] == "unavailable"
         assert "RAG_EXPLAIN_URL" in body["error"]
+
+
+def test_the_llm_check_runs_before_the_explanation_is_shown(tmp_path, monkeypatch):
+    with TestClient(create_app(config(tmp_path))) as c:
+        fake = FakeExplainer(check={"investment": "no"})
+        c.app.state.scans.explainer = fake
+        job_id, job = start_scan(c, monkeypatch, result=PHISHING)
+        first = c.get(job["result"]["explanation_url"]).json()
+        assert "investment" not in codes(first["explanation"]["reasons"])       # never shown, not even while queued
+        assert fake.checks[0]["signs"][0]["code"] == "investment"
+        assert "https://" not in str(fake.checks[0])
+        body = wait_for(c, job["result"]["explanation_url"], lambda b: b["status"] == "completed")
+        assert [i.get("code") for i in fake.requests[0]["items"]] == ["messaging", None]  # odd_tld has no query
+        assert len(job["result"]["xai"]["signs"]["signs"]) == 3                  # the stored scan keeps all signs
+
+        c.app.state.scans.explainer = FakeExplainer(check="fail")
+        job_id, job = start_scan(c, monkeypatch, result=PHISHING)
+        body = wait_for(c, job["result"]["explanation_url"], lambda b: b["status"] == "completed")
+        assert "investment" in codes(body["explanation"]["reasons"])           # LLM down: the checker's signs stay

@@ -23,9 +23,22 @@ class Concept:
     advice: str = ""
     parts: tuple[str, ...] = ()     # kinds of page parts this concept may name
     pattern: re.Pattern | None = None
+    # Words that name this concept only in an input box: "CVC" is a card code in <input name="cvc"> but a conference
+    # in "Computer Vision Conference (CVC)" (thesai.org was told it asks for card numbers).
+    input_pattern: re.Pattern | None = None
+    mention: str = ""               # title when the page only talks about it and asks for nothing
     # HTML_KEYS that measure exactly this. Left out on purpose: n_credential_words also counts "credit card" and
     # n_payment_inputs counts every type="number" box, so they could name something the page does not do.
     html_features: tuple[str, ...] = ()
+
+    def match(self, kind: str, text: str) -> re.Match | None:
+        """The words that name this concept in a page part of this kind, or None."""
+        if kind not in self.parts:
+            return None
+        found = self.pattern.search(text) if self.pattern else None
+        if found is None and kind == "input" and self.input_pattern:
+            found = self.input_pattern.search(text)
+        return found
 
 
 def _re(*words: str) -> re.Pattern:
@@ -45,13 +58,17 @@ CONCEPTS: tuple[Concept, ...] = (
             "Never share your crypto wallet recovery phrase or private key; scammers use it to steal your cryptocurrency",
             "Không nhập cụm từ khôi phục, không kết nối ví tiền số với trang này.", parts=TEXT + ("input",),
             pattern=_re(r"\b(seed|recovery|secret) phrase", r"private key", r"connect (your )?wallet", r"metamask",
-                        r"trust ?wallet", r"cụm từ (khôi phục|bí mật)", r"kết nối ví", r"khoá riêng|khóa riêng")),
+                        r"trust ?wallet", r"cụm từ (khôi phục|bí mật)", r"kết nối ví", r"khoá riêng|khóa riêng"),
+            mention="Nhắc tới ví tiền số"),
     Concept("payment_info", "risk", "Hỏi số thẻ ngân hàng hoặc giấy tờ tuỳ thân",
             "Số thẻ, mã CVV và giấy tờ tuỳ thân đủ để người khác rút tiền hoặc mạo danh bạn.",
             "Scammers ask for your credit card number, bank account or Social Security number to steal your money or identity",
             "Không nhập số thẻ, mã CVV hay số căn cước.", parts=TEXT + ("input",),
-            pattern=_re(r"\bcvv\b", r"\bcvc\b", r"card ?(number|no\b)", r"credit card", r"debit card", r"social security",
-                        r"số thẻ", r"thẻ tín dụng", r"\bcccd\b", r"căn cước", r"\bcmnd\b")),
+            pattern=_re(r"\bcvv2?\b", r"\bcvc2? ?(code|number)\b", r"card security code", r"card ?(number|no\b)",
+                        r"credit card", r"debit card", r"social security", r"số thẻ", r"thẻ tín dụng", r"\bcccd\b",
+                        r"căn cước", r"\bcmnd\b", r"mã (cvv|cvc|bảo mật (của |trên )?thẻ)"),
+            input_pattern=_re(r"\bcvc2?\b", r"\bcc-?(number|csc|exp)\b"),
+            mention="Nhắc tới thẻ ngân hàng hoặc giấy tờ tuỳ thân"),
     Concept("credentials", "risk", "Yêu cầu mật khẩu hoặc mã OTP",
             "Trang giả thường dựng ô đăng nhập giống thật để lấy mật khẩu và mã OTP.",
             "Phishing websites look like real login pages and steal the username and password you enter",
@@ -59,7 +76,8 @@ CONCEPTS: tuple[Concept, ...] = (
             parts=TEXT + ("input",),
             pattern=_re(r"\bpass ?(word|code|wd)?\b", r"\b(sign|log) ?in\b", r"\botp\b", r"one[- ]time (password|code)",
                         r"verification code", r"mật khẩu", r"đăng nhập", r"mã xác (thực|minh|nhận)"),
-            html_features=("n_password_inputs",)),
+            html_features=("n_password_inputs",),
+            mention="Nhắc tới đăng nhập, mật khẩu hoặc mã OTP"),
     Concept("account_threat", "risk", "Doạ khoá tài khoản hoặc bắt xác minh lại",
             "Kẻ lừa đảo hay doạ khoá tài khoản để bạn vội làm theo mà không kiểm tra.",
             "Phishing messages claim there is a problem with your account and ask you to confirm or verify information",
@@ -67,12 +85,14 @@ CONCEPTS: tuple[Concept, ...] = (
             pattern=_re(r"suspend", r"account (is |has been |was )?(locked|limited|disabled|restricted)",
                         r"unusual (activity|sign)", r"(verify|confirm|unlock) your (account|identity|information)",
                         r"xác (minh|thực|nhận) (lại )?(tài khoản|danh tính|thông tin)",
-                        r"tài khoản[^.!?]{0,40}(khoá|khóa|tạm ngưng|hạn chế|đình chỉ)", r"mở (khoá|khóa) tài khoản")),
+                        r"tài khoản[^.!?]{0,40}(khoá|khóa|tạm ngưng|hạn chế|đình chỉ)", r"mở (khoá|khóa) tài khoản"),
+            mention="Nhắc tới tài khoản bị khoá hoặc cần xác minh"),
     Concept("messaging", "risk", "Kéo bạn sang nhắn Telegram, WhatsApp hoặc Zalo",
             "Chuyển sang nhắn riêng giúp kẻ lừa đảo tránh bị kiểm duyệt và khó bị lần ra.",
             "Scammers ask you to move the conversation to WhatsApp or Telegram",
             "Đừng nhắn tin hay gửi tiền cho tài khoản Telegram, WhatsApp, Zalo mà trang đưa ra.", parts=TEXT + ("link",),
-            pattern=_re(r"\bt\.me/", r"telegram", r"\bwa\.me/", r"whatsapp", r"\bzalo\b")),
+            pattern=_re(r"\bt\.me/", r"telegram", r"\bwa\.me/", r"whatsapp", r"\bzalo\b"),
+            mention="Có nhắc tới Telegram, WhatsApp hoặc Zalo"),
     Concept("investment", "risk", "Mời đầu tư, hứa lợi nhuận hoặc kêu gọi nạp tiền",
             "Lời mời đầu tư lời cao, dễ kiếm là kiểu lừa đảo rất phổ biến; nạp tiền xong thường không rút ra được.",
             "Investment scams promise big profits with little or no risk, often using cryptocurrency",
@@ -81,14 +101,16 @@ CONCEPTS: tuple[Concept, ...] = (
                         r"\bearn (up|money|\d|daily|extra)", r"trading", r"\bforex\b", r"\binvest", r"\bdeposit",
                         r"\bwithdraw", r"virtual (money|funds)", r"past performance", r"\busdt\b", r"\bbitcoin\b",
                         r"\bbtc\b", r"crypto", r"lợi nhuận", r"đầu tư", r"kiếm tiền", r"sinh lời", r"hoa hồng",
-                        r"lãi suất", r"nạp tiền", r"rút tiền", r"chuyển khoản", r"đặt cọc")),
+                        r"lãi suất", r"nạp tiền", r"rút tiền", r"chuyển khoản", r"đặt cọc"),
+            mention="Nhắc tới đầu tư, lợi nhuận hoặc nạp tiền"),
     Concept("prize", "risk", "Báo trúng thưởng, tặng quà hoặc giảm giá sốc",
             "Quà tặng hoặc giá rẻ bất thường là mồi để bạn trả phí hay để lại thông tin.",
             "Fake prize, gift or giveaway scams ask you to pay a fee or give personal information to claim a prize",
             "Không trả “phí nhận quà”, không điền thông tin để nhận thưởng.", parts=TEXT,
             pattern=_re(r"congratulations", r"you('ve| have)? (won|been selected)", r"\bwinner", r"\bprize", r"free gift",
                         r"giveaway", r"\bairdrop", r"\b[5-9]\d ?% ?(off|discount)", r"trúng thưởng", r"quà tặng",
-                        r"nhận (quà|thưởng)", r"tri ân", r"giảm (giá )?(tới |đến )?[5-9]\d ?%")),
+                        r"nhận (quà|thưởng)", r"tri ân", r"giảm (giá )?(tới |đến )?[5-9]\d ?%"),
+            mention="Nhắc tới quà tặng, giải thưởng hoặc giảm giá"),
     Concept("urgency", "risk", "Hối thúc bạn phải làm ngay",
             "Tạo cảm giác gấp gáp để bạn không kịp suy nghĩ là chiêu quen thuộc của lừa đảo.",
             "Scammers pressure you to act immediately so you don't have time to think",
@@ -96,7 +118,8 @@ CONCEPTS: tuple[Concept, ...] = (
             pattern=_re(r"\bhurry\b", r"\bact now\b", r"limited[- ]time", r"expires? (in|soon|today)", r"ends? (in|today)",
                         r"only \d+ [a-z]* ?(left|remaining)", r"within \d+ (hours?|minutes?)", r"last chance",
                         r"trong vòng \d+", r"(chỉ )?còn (lại )?\d+ (giờ|phút|suất|chỗ)", r"sắp hết hạn", r"ngay lập tức",
-                        r"khẩn cấp")),
+                        r"khẩn cấp"),
+            mention="Có câu thúc giục"),
     # Address concepts: found on the host by app.evidence, not by ``pattern``.
     Concept("brand_mismatch", "risk", "Nhắc tên một thương hiệu nhưng không phải địa chỉ chính thức",
             "Trang giả hay chèn tên thương hiệu vào địa chỉ hoặc tiêu đề để bạn tưởng là trang thật.",

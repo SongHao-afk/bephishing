@@ -164,7 +164,7 @@ def find_signs(M, batch: dict, url: str, html: str | None, attrs: dict, mode: st
         elif kind == "title" and brand_in(text, registered):
             code = "brand_mismatch"
         else:
-            code = next((c.code for c in CONCEPTS if c.pattern and kind in c.parts and c.pattern.search(text)), None)
+            code = next((c.code for c in CONCEPTS if c.match(kind, text)), None)
         if code is None:
             unnamed["text" if kind in ("title", "body") else "code"] += idx
             continue

@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from .concepts import BY_CODE, COM_PHISHING_RATE, ODD_TLDS, TLD_STATS_TITLE, TLD_STATS_URL
+from .concepts import BY_CODE, CONCEPTS, COM_PHISHING_RATE, ODD_TLDS, TLD_STATS_TITLE, TLD_STATS_URL
 from .config import Settings
 
 log = logging.getLogger(__name__)
@@ -42,6 +42,15 @@ STRONG, MEDIUM = 3.0, 1.0  # logits, for the influence words
 
 ADDRESS_CODES = {"brand_mismatch", "ip_host", "punycode", "free_hosting", "odd_tld"}
 SUFFIX_CODES = {"odd_tld", "vn_domain", "public_org"}
+ASK_CODES = {"credentials", "payment_info"}  # asking for these needs a box to type them into
+# Signs named from the page's words by a keyword list: the ones the LLM check reads again.
+CHECK_CODES = tuple(c.code for c in CONCEPTS if c.side == "risk" and c.pattern is not None)
+CHECK_SCHEMA = "upig-sign-check-v1"
+CHECK_KINDS = ("title", "body", "meta", "input")
+CHECK_VERDICTS = ("asks", "mentions", "no")
+CHECK_TEXT = 400           # characters of page text around the keyword sent per part
+CHECK_PIECES = 3           # parts per sign
+CHECK_TIMEOUT = 60         # seconds; the scan waits for it, so far less than the sources
 ADVICE_ID, ADVICE_QUERIES = "A1", {
     "PHISHING": "What to do if you gave a scammer your password or credit card number, or paid a scammer",
     "BENIGN": "Check the website address carefully before you enter your password or personal information",
@@ -126,13 +135,18 @@ def _has_input(sign: dict) -> bool:
     return bool(sign.get("counted")) or any(p.get("kind") == "input" for p in sign.get("pieces") or [])
 
 
+def _mentioned(sign: dict) -> bool:
+    """The page only talks about it: the LLM check said so, or there is no box to type a password or card number."""
+    return bool(sign.get("mention")) or (sign["code"] in ASK_CODES and not _has_input(sign))
+
+
 def _title(sign: dict, benign: bool) -> str:
-    if sign["code"] == "credentials":
-        if not _has_input(sign):
-            return "Nhắc tới đăng nhập, mật khẩu hoặc mã OTP"
-        if benign:
-            return "Có ô đăng nhập"
-    return BY_CODE[sign["code"]].title
+    concept = BY_CODE[sign["code"]]
+    if _mentioned(sign) and concept.mention:
+        return concept.mention
+    if sign["code"] == "credentials" and benign:
+        return "Có ô đăng nhập"
+    return concept.title
 
 
 def _tld_source(sign: dict) -> dict | None:
@@ -171,7 +185,7 @@ def _technical(result: dict, xai: dict, grounded: dict) -> list[dict]:
     for s in signs:
         out.append({"label": f"Thử bỏ “{BY_CODE[s['code']].title}”",
                     "value": f"điểm còn {_pct(s['probability_without'])}, mức đóng góp {s['effect']:+.2f}"})
-    if len(signs) > 1:
+    if len(signs) > 1 and not (grounded.get("check") or {}).get("rejected"):  # the measure also took out those
         out.append({"label": "Thử bỏ tất cả dấu hiệu trên",
                     "value": f"điểm còn {_pct(grounded['probability_without_signs'])}"})
     for n in xai.get("nodes") or []:
@@ -179,6 +193,15 @@ def _technical(result: dict, xai: dict, grounded: dict) -> list[dict]:
         if s is not None and n.get("node") in NODE_LABELS:
             out.append({"label": f"{NODE_LABELS[n['node']]} (Shapley)",
                         "value": f"{s:+.2f}" + (f", bỏ ra thì điểm còn {_pct(without)}" if without is not None else "")})
+    check = grounded.get("check") or {}
+    if check.get("status") == "completed":
+        dropped = [BY_CODE[c].title for c in check.get("rejected") or [] if c in BY_CODE]
+        mentioned = [BY_CODE[c].title for c in check.get("mentioned") or [] if c in BY_CODE]
+        out.append({"label": f"Kiểm tra lại dấu hiệu bằng {check.get('model') or 'LLM'}",
+                    "value": "; ".join(filter(None, [
+                        dropped and "bỏ vì bắt nhầm chữ: " + ", ".join(f"“{t}”" for t in dropped),
+                        mentioned and "trang chỉ nhắc tới, không đòi: " + ", ".join(f"“{t}”" for t in mentioned),
+                    ])) or "các dấu hiệu chữ đều đúng"})
     cap = _num((xai.get("decision") or {}).get("visual_cap_logit"))
     if (result.get("features_used") or {}).get("screenshot") and cap == 0:
         out.append({"label": "Ảnh chụp", "value": "chỉ để tham khảo, không cộng vào điểm"})
@@ -208,7 +231,8 @@ def build_explanation(result: dict) -> dict | None:
     else:
         # An address part the model ignored is not worth showing, except a brand name on a foreign address: the most
         # useful thing for a reader to check, so it goes first.
-        seen = sorted((s for s in signs if s.get("side") == "risk" and s not in used
+        # A topic the page only mentions and the model did not use is not worth a line ("CVC" in a conference name).
+        seen = sorted((s for s in signs if s.get("side") == "risk" and s not in used and not _mentioned(s)
                        and (s["code"] == "brand_mismatch" or s["code"] not in ADDRESS_CODES)),
                       key=lambda s: s["code"] != "brand_mismatch")
     reasons = [_entry(s, benign, True) for s in used]
@@ -352,6 +376,72 @@ def merge_sources(explanation: dict, sources: dict) -> dict:
     return out
 
 
+# ------------------------------------------------------------------------------------------------ sign check
+def _around(text: str, found: re.Match | None) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= CHECK_TEXT or found is None:
+        return text[:CHECK_TEXT]
+    middle = (found.start() + found.end()) // 2
+    start = max(0, min(middle - CHECK_TEXT // 2, len(text) - CHECK_TEXT))
+    return text[start:start + CHECK_TEXT]
+
+
+def sign_check_request(result: dict) -> dict | None:
+    """The page words behind each keyword sign, for the RAG service's LLM to read again; None when there are none.
+
+    Only these words go out: the address, links and form targets stay here, like in ``scan_context``. Pages judged
+    BENIGN are not checked: they show no keyword warnings, and the scan should not wait for the LLM."""
+    if result.get("prediction") != "PHISHING":
+        return None
+    signs = []
+    for sign in ((result.get("xai") or {}).get("signs") or {}).get("signs") or []:
+        if sign.get("code") not in CHECK_CODES:
+            continue
+        concept = BY_CODE[sign["code"]]
+        pieces = []
+        for p in sign.get("pieces") or []:
+            kind, text = p.get("kind"), str(p.get("text") or "")
+            found = concept.match(kind, re.sub(r"\s+", " ", text)) if kind in CHECK_KINDS else None
+            if found:
+                pieces.append({"kind": kind, "matched": found.group(0)[:60], "text": _around(text, found)})
+        if pieces:
+            signs.append({"code": sign["code"], "pieces": pieces[:CHECK_PIECES]})
+    return {"schema_version": CHECK_SCHEMA, "signs": signs[:8]} if signs else None
+
+
+def clean_sign_check(body) -> dict:
+    """``{"verdicts": {code: "asks"|"mentions"|"no"}, "model": str|None}``; anything else is dropped."""
+    if not isinstance(body, dict) or body.get("schema_version") != CHECK_SCHEMA:
+        raise ValueError("unexpected sign check response")
+    verdicts = {}
+    for code, value in (body.get("signs") or {}).items():
+        verdict = value.get("verdict") if isinstance(value, dict) else None
+        if code in CHECK_CODES and verdict in CHECK_VERDICTS:
+            verdicts[code] = verdict
+    return {"verdicts": verdicts, "model": _text(body.get("model"), 60)}
+
+
+def apply_sign_check(result: dict, check: dict) -> dict:
+    """A copy of the scan whose keyword signs follow the LLM: "no" (the keyword means something else) drops the sign,
+    "mentions" keeps it but says the page only talks about it. The LLM can only take away: it never adds a sign, and
+    whether the model used a sign still comes from the measurement."""
+    xai = result.get("xai") or {}
+    grounded = xai.get("signs") or {}
+    verdicts = check.get("verdicts") or {}
+    kept, rejected, mentioned = [], [], []
+    for sign in grounded.get("signs") or []:
+        verdict = verdicts.get(sign.get("code"))
+        if verdict == "no":
+            rejected.append(sign["code"])
+            continue
+        if verdict == "mentions":
+            mentioned.append(sign["code"])
+            sign = {**sign, "mention": True}
+        kept.append(sign)
+    info = {"status": "completed", "model": check.get("model"), "rejected": rejected, "mentioned": mentioned}
+    return {**result, "xai": {**xai, "signs": {**grounded, "signs": kept, "check": info}}}
+
+
 class RagExplainer:
     """Calls the RAG service. ``available()`` is False when RAG_EXPLAIN_URL is not a usable http(s) URL."""
 
@@ -363,10 +453,19 @@ class RagExplainer:
         self.base_url = url
         self.timeout = config.rag_explain_timeout_seconds
         self.headers = {"X-API-Key": config.rag_explain_api_key} if config.rag_explain_api_key else {}
+        self.check_enabled = config.rag_check_signs
         self.session = session or requests.Session()
 
     def available(self) -> bool:
         return bool(self.base_url)
+
+    def check_signs(self, request: dict) -> dict:
+        response = self.session.post(f"{self.base_url}/api/check-signs", json=request, headers=self.headers,
+                                     timeout=(5, min(self.timeout, CHECK_TIMEOUT)))
+        response.raise_for_status()
+        if len(response.content) > MAX_RESPONSE_BYTES:
+            raise ValueError("sign check response is too large")
+        return clean_sign_check(response.json())
 
     def sources(self, request: dict) -> dict:
         response = self.session.post(f"{self.base_url}/api/explain", json=request, headers=self.headers,

@@ -14,7 +14,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from .explanation import build_explanation, merge_sources, source_request
+from .explanation import apply_sign_check, build_explanation, merge_sources, sign_check_request, source_request
 
 log = logging.getLogger(__name__)
 SCREENSHOT_KEY = "_screenshot_jpeg"  # same as app.service.SCREENSHOT_KEY
@@ -75,7 +75,8 @@ class ScanManager:
             options = ({'explain': True} if explain else {}) | ({} if brand_lookup else {'brand_lookup': False})
             result = self.service.scan_url(url, **options)
             shot = result.pop(SCREENSHOT_KEY, None) if isinstance(result, dict) else None
-            explanation, reason = self._build_explanation(result, job_id) if explain else (None, None)
+            checked = self._check_signs(result, job_id) if explain else result
+            explanation, reason = self._build_explanation(checked, job_id) if explain else (None, None)
             with self.lock:
                 if shot:
                     job["_screenshot"] = shot
@@ -93,7 +94,7 @@ class ScanManager:
                 job.update(status="completed", result=result, completed_at=iso_now(),
                            _updated=time.monotonic())
             if ask:
-                self.explain_executor.submit(self._add_sources, job_id, explanation, result)
+                self.explain_executor.submit(self._add_sources, job_id, explanation, checked)
             if self.archive is not None:
                 self.archive.submit(job_id, url, result, shot, explanation)
         except Exception as exc:
@@ -101,6 +102,18 @@ class ScanManager:
             with self.lock:
                 job.update(status="failed", error=f"{type(exc).__name__}: {str(exc)[:150]}",
                            completed_at=iso_now(), _updated=time.monotonic())
+
+    def _check_signs(self, result, job_id: str):
+        """The scan with its keyword signs read again by the RAG service's LLM; unchanged when that is off or fails."""
+        if not (self.explainer is not None and self.explainer.available()
+                and getattr(self.explainer, "check_enabled", False)):
+            return result
+        try:
+            request = sign_check_request(result or {})
+            return apply_sign_check(result, self.explainer.check_signs(request)) if request else result
+        except Exception as exc:
+            log.warning("No LLM sign check for scan %s: %s", job_id, type(exc).__name__)
+            return result
 
     @staticmethod
     def _build_explanation(result, job_id: str) -> tuple[dict | None, str | None]:
