@@ -11,7 +11,8 @@ from app.config import Settings
 
 NOW = datetime(2026, 12, 19, 4, 5, 6, tzinfo=timezone.utc)
 RESULT = {
-    "prediction": "PHISHING", "phishing_probability": 0.91, "threshold": 0.5, "final_url": "https://pay.example.com/login",
+    "model": "v10", "prediction": "PHISHING", "phishing_probability": 0.91, "threshold": 0.5,
+    "final_url": "https://pay.example.com/login",
     "features_used": {"url": True, "html": True, "screenshot": False}, "html_status": "OK",
     "xai": {"status": "OK", "nodes": list(range(500))},
     "brand_analysis": {"status": "SUSPECTED_IMPERSONATION", "brand_name": "PayPal\nInc", "official_domains": ["paypal.com"],
@@ -45,7 +46,7 @@ def test_folder_name_and_text():
     assert folder_name("1a2b3c4d", "https://[::1]/", {}, NOW).endswith("___1_UNKNOWN_1a2b3c4d")
     text = data_text("1a2b3c4d5e6f", "https://pay.example.com/login", RESULT, EXPLANATION, NOW)
     for line in ("scan_id: 1a2b3c4d5e6f", "scanned_at_utc: 2026-12-19 04:05:06", "url: https://pay.example.com/login",
-                 "prediction: PHISHING", "phishing_probability: 0.91", "inputs_used: url, html",
+                 "prediction: PHISHING", "phishing_probability: 0.91", "model: v10", "inputs_used: url, html",
                  "brand_name: PayPal Inc", "official_domains: paypal.com", "bkb_status: IN_BKB", "bkb_brand_id: lookup:Q483959",
                  "headline: Nhiều khả năng là trang lừa đảo", "reason: Đòi mật khẩu | Trang viết: “Đăng nhập”", "advice: Đừng nhập."):
         assert line in text.splitlines(), line

@@ -1,8 +1,8 @@
-"""Validate the deployed U-PIG checkpoint (MODELS_DIR, default models/xaiv7) and exercise inference in every mode.
+"""Validate the deployed U-PIG checkpoint (MODELS_DIR, default models/xaiv11) and exercise inference in every mode.
 
 Run from the repository root after installing requirements:
     python tools/verify_model_bundle.py
-    python tools/verify_model_bundle.py models/xaiv6     # check another model folder (xaiv8, xaiv5)
+    python tools/verify_model_bundle.py models/xaiv10    # check another model folder (xaiv7, xaiv6, xaiv8, xaiv5)
 """
 from pathlib import Path
 import sys

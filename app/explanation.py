@@ -51,10 +51,9 @@ CHECK_VERDICTS = ("asks", "mentions", "no")
 CHECK_TEXT = 400           # characters of page text around the keyword sent per part
 CHECK_PIECES = 3           # parts per sign
 CHECK_TIMEOUT = 60         # seconds; the scan waits for it, so far less than the sources
-ADVICE_ID, ADVICE_QUERIES = "A1", {
-    "PHISHING": "What to do if you gave a scammer your password or credit card number, or paid a scammer",
-    "BENIGN": "Check the website address carefully before you enter your password or personal information",
-}
+# The advice is written here (``advice``, ``IF_HARMED``). The RAG service is no longer asked for a quote under it: that
+# question brought foreign sites to report to (IdentityTheft.gov) and to check a page with (a Canadian bulletin).
+# ``advice_source`` stays in the response for the app, always None.
 IF_HARMED = ("Nếu lỡ nhập mật khẩu hay số thẻ: đổi mật khẩu ngay ở trang chính thức, gọi ngân hàng để khoá thẻ, và báo "
              "công an nếu đã mất tiền.")
 NODE_TEXT = {"HOST": "địa chỉ trang", "PATH": "phần đường dẫn sau tên miền",
@@ -256,7 +255,7 @@ def build_explanation(result: dict) -> dict | None:
             summary = f"Điểm nghi ngờ của trang {host} nằm sát mức cảnh báo."
         else:
             headline = "Chưa thấy dấu hiệu lừa đảo"
-            summary = f"Trang {host} giống các trang bình thường mà hệ thống đã học."
+            summary = f"Hiện tại hệ thống chưa phát hiện bất kỳ dấu hiệu đáng ngờ nào trên trang {host}."
     else:
         level = "high" if p >= HIGH_LEVEL else "medium"
         headline = "Nhiều khả năng là trang lừa đảo" if level == "high" else "Trang này đáng nghi"
@@ -324,12 +323,12 @@ def scan_context(result: dict) -> dict:
 
 
 def source_request(explanation: dict, case_id: str = "", result: dict | None = None) -> dict:
-    """Questions for the RAG service: fixed texts with the sign's code, and the scan when it is given."""
+    """Questions for the RAG service: fixed texts with the sign's code, and the scan when it is given.
+    A benign page has none, and the RAG service is then not called."""
     items = []
     if explanation["label"] == "PHISHING":
         items = [{"id": e["id"], "query": BY_CODE[e["code"]].query, "code": e["code"]}
                  for e in explanation["reasons"] + explanation["facts"] if BY_CODE[e["code"]].query][:MAX_SOURCED_SIGNS]
-    items.append({"id": ADVICE_ID, "query": ADVICE_QUERIES[explanation["label"]]})
     request = {"schema_version": REQUEST_SCHEMA, "case_id": case_id, "language": "vi", "items": items}
     if result is not None:
         request["scan"] = scan_context(result)
@@ -367,7 +366,7 @@ def clean_sources(data) -> dict:
 def merge_sources(explanation: dict, sources: dict) -> dict:
     items = sources["items"]
     out = {**explanation, "sources_status": "completed", "generator": sources["generator"],
-           "advice_source": items.get(ADVICE_ID)}
+           "advice_source": None}
     for key in ("reasons", "facts"):
         out[key] = [{**e, "source": items.get(e["id"]) or e["source"]} for e in explanation[key]]
     if sources["generator"] and any(s["text"] for s in items.values()):

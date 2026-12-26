@@ -15,8 +15,8 @@ from .brand_lookup import BrandLookupClient
 log = logging.getLogger(__name__)
 # One checkpoint carries weights, scalers and per-mode VAL thresholds. MODELS_DIR must hold ONE of these
 # (same names as app.upig_model.CHECKPOINT_NAMES; repeated here so /health works without torch installed).
-REQUIRED_FILES = ("upig_v7_htmlbiased_best.pt", "upig_v6_htmlfirst_best.pt", "upig_v8_htmlweighted_best.pt",
-                  "upig_v5_xai_best.pt")
+REQUIRED_FILES = ("upig_v11_htmlbiased_best.pt", "upig_v10_htmlbiased_best.pt", "upig_v7_htmlbiased_best.pt",
+                  "upig_v6_htmlfirst_best.pt", "upig_v8_htmlweighted_best.pt", "upig_v5_xai_best.pt")
 # Result key that carries the screenshot JPEG from scan_url to the job store; never sent as JSON.
 SCREENSHOT_KEY = "_screenshot_jpeg"
 
@@ -101,6 +101,8 @@ class UPIGService:
         }
         result = {
             "url": url,
+            # Which checkpoint scored it (v7, v10, v11...): MODELS_DIR picks one, and the Drive archive records it.
+            "model": raw.get("model"),
             "prediction": raw["prediction"],
             "phishing_probability": round(float(raw["phishing_probability"]), 8),
             "phishing_logit": (round(float(raw["phishing_logit"]), 6)

@@ -1,16 +1,23 @@
-"""U-PIG inference for the API (v7-HTMLBIASED by default; v6, v8 and v5 loadable), plus the public-page
+"""U-PIG inference for the API (v11-HTMLBIASED by default; v10, v7, v6, v8 and v5 loadable), plus the public-page
 capture rules used by safe_crawler.
 
 The network, its preprocessing and the checkpoint rules come from the training notebooks, copied verbatim:
     app/upig_v6_xai.py  <- cell 3 of upig_v6_htmlfirst_train.ipynb (screenshot -> 1440x900 viewport -> 256x160)
-    app/upig_v7_xai.py  <- cell 3 of upig_v7_htmlbiased_train.ipynb   (same URL/HTML/screenshot input as v6)
+    app/upig_v7_xai.py  <- cell 3 of upig_v7_htmlbiased_train.ipynb   (same URL/HTML/screenshot input as v6);
+                           the v10 and v11 runs saved the same file, byte for byte, so both use this module too
     app/upig_v8_xai.py  <- cell 3 of upig_v8_htmlweighted_train.ipynb (same URL/HTML/screenshot input as v6)
     app/upig_v5_xai.py  <- cell 3 of trainkientrucmoicoxai.ipynb   (screenshot -> white letterbox 192x192)
 
-Model folders (``MODELS_DIR``, default ``models/xaiv7``). The detector picks the version from the checkpoint
+Model folders (``MODELS_DIR``, default ``models/xaiv11``). The detector picks the version from the checkpoint
 file it finds in that folder:
+    models/xaiv11/upig_v11_htmlbiased_best.pt  U-PIG v11-HTMLBIASED (default): the v7 network retrained with the
+                                             v10 data plus benign pages on free hosting platforms. Kaggle names
+                                             this file upig_v7_htmlbiased_best.pt: rename it when copying, or the
+                                             API reports it as v7.
+    models/xaiv10/upig_v10_htmlbiased_best.pt  U-PIG v10-HTMLBIASED: the v7 network retrained with the extra data
+                                             (same renaming rule).
     models/xaiv6/upig_v6_htmlfirst_best.pt   U-PIG v6-HTMLFIRST
-    models/xaiv7/upig_v7_htmlbiased_best.pt  U-PIG v7-HTMLBIASED (default)
+    models/xaiv7/upig_v7_htmlbiased_best.pt  U-PIG v7-HTMLBIASED
     models/xaiv8/upig_v8_htmlweighted_best.pt  U-PIG v8-HTMLWEIGHTED
     models/xaiv5/upig_v5_xai_best.pt         U-PIG v5-XAI
     models/xaiv3/                            old v3 phase1/phase2 files, kept for reference only (no loader)
@@ -46,7 +53,7 @@ from .evidence import ground_evidence
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
-MODEL_DIR = ROOT / "models" / "xaiv7"
+MODEL_DIR = ROOT / "models" / "xaiv11"
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 THRESHOLDS_NAME = "thresholds_from_val.json"
 MODES = ("url", "url_html", "url_image", "full")
@@ -63,6 +70,19 @@ class ModelSpec:
 
 
 SPECS = (
+    # The default comes first. Same network, code and inputs as v7 (ARCH_VERSION upig-v7-htmlbiased-xai);
+    # only the training data differ.
+    ModelSpec("v11", M7, "upig_v11_htmlbiased_best.pt",
+              "U-PIG v11-HTMLBIASED (the v10 data plus about 2,900 benign pages on free hosting platforms such as "
+              "vercel.app, github.io or weebly.com, each site split by its full host; URL+HTML lead, the "
+              "screenshot adds a bounded adjustment)",
+              "v11trainkientrucmoicoxaibiashtml.ipynb (output folder upig_v11_htmlbiased/models/, "
+              "file upig_v7_htmlbiased_best.pt renamed upig_v11_htmlbiased_best.pt)"),
+    ModelSpec("v10", M7, "upig_v10_htmlbiased_best.pt",
+              "U-PIG v10-HTMLBIASED (the v7 network retrained with the extra famous/hard benign and economy/"
+              "famous/free-hosting phishing pages; URL+HTML lead, the screenshot adds a bounded adjustment)",
+              "upig_v7_htmlbiased_train.ipynb with the extra data (output folder upig_v10_htmlbiased/models/, "
+              "file upig_v7_htmlbiased_best.pt renamed upig_v10_htmlbiased_best.pt)"),
     ModelSpec("v7", M7, "upig_v7_htmlbiased_best.pt",
               "U-PIG v7-HTMLBIASED (URL+HTML lead with a calibrated temperature; a MobileNetV3 screenshot branch "
               "trained on held-out TRAIN domains always adds a bounded adjustment)",
@@ -80,12 +100,12 @@ SPECS = (
               "trainkientrucmoicoxai.ipynb (output folder upig_v5_xai/models/)"),
 )
 CHECKPOINT_NAMES = tuple(spec.checkpoint for spec in SPECS)
-CHECKPOINT_NAME = SPECS[0].checkpoint  # default (v7)
+CHECKPOINT_NAME = SPECS[0].checkpoint  # default (v11)
 ARCHITECTURE = M7.ARCH_VERSION
 
 
 def find_spec(models_dir: Path) -> ModelSpec | None:
-    """The version whose checkpoint file is in ``models_dir`` (the default, v7, first if several are there)."""
+    """The version whose checkpoint file is in ``models_dir`` (the default, v11, first if several are there)."""
     return next((spec for spec in SPECS if (Path(models_dir) / spec.checkpoint).is_file()), None)
 
 
@@ -145,8 +165,8 @@ class UPIGDetector:
         if spec is None:
             raise FileNotFoundError(
                 f"No checkpoint in {models_dir}. Expected one of: {', '.join(CHECKPOINT_NAMES)} "
-                f"(v7: copy upig_v7_htmlbiased/models/{SPECS[0].checkpoint} from the Kaggle output of "
-                "upig_v7_htmlbiased_train into models/xaiv7/)."
+                "(v11: copy upig_v11_htmlbiased/models/upig_v7_htmlbiased_best.pt from the Kaggle output into "
+                f"models/xaiv11/ and rename it {SPECS[0].checkpoint})."
             )
         self.spec = spec
         self.M = M = spec.module
@@ -235,7 +255,8 @@ class UPIGDetector:
         if not math.isfinite(logit) or not 0.0 <= prob <= 1.0:
             raise RuntimeError("Invalid output from U-PIG")
         threshold = self.thresholds[mode]
-        return dict(mode=mode, phishing_logit=logit, phishing_probability=prob, threshold=threshold,
+        return dict(model=self.model_key, mode=mode, phishing_logit=logit, phishing_probability=prob,
+                    threshold=threshold,
                     prediction="PHISHING" if prob >= threshold else "BENIGN",
                     available_modalities={"url": True, "html": has_html, "image": has_image},
                     warning=warning, **extra)

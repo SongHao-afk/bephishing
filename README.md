@@ -233,9 +233,11 @@ only with people who should see them.
 
 ## 1. Checkpoint (required)
 
-The backend runs **U-PIG v7-HTMLBIASED** (`upig-v7-htmlbiased-xai`) by default, trained by the Kaggle
-notebook `upig_v7_htmlbiased_train.ipynb`. v6-HTMLFIRST, v8-HTMLWEIGHTED and v5-XAI load when `MODELS_DIR`
-points at their folder (see [Which version](#which-version)). Each model version has its own folder:
+The backend runs **U-PIG v11-HTMLBIASED** by default: the v7 network and code (`upig-v7-htmlbiased-xai`,
+Kaggle notebook `v11trainkientrucmoicoxaibiashtml.ipynb`) retrained with the v10 data plus benign pages on free
+hosting platforms. v10-HTMLBIASED, v7-HTMLBIASED, v6-HTMLFIRST, v8-HTMLWEIGHTED and v5-XAI load when `MODELS_DIR`
+points at their folder (see [Which version](#which-version)).
+Each model version has its own folder:
 
 ```text
 bepbl6/
@@ -251,7 +253,12 @@ bepbl6/
       thresholds_from_val.json    <- optional copy of the checkpoint thresholds (checked for equality)
       stage_a_text_best.pt        <- URL+HTML-only ablation checkpoint (not loaded by the API)
       experiment_summary.json, summary_tables.txt, training_history.csv, metrics_*.csv  <- training reports
-    xaiv7/   (default, MODELS_DIR=models/xaiv7)  upig_v7_htmlbiased_best.pt + reports, from upig_v7_htmlbiased_results.zip
+    xaiv7/   (MODELS_DIR=models/xaiv7)  upig_v7_htmlbiased_best.pt + reports, from upig_v7_htmlbiased_results.zip
+    xaiv11/  (default, MODELS_DIR=models/xaiv11)  upig_v11_htmlbiased_best.pt + reports, from upig_v11_htmlbiased_results.zip
+             The zip holds models/upig_v7_htmlbiased_best.pt (v11 is the v7 network and code): RENAME it to
+             upig_v11_htmlbiased_best.pt, or the API loads it and reports it as v7.
+    xaiv10/  (MODELS_DIR=models/xaiv10)  upig_v10_htmlbiased_best.pt + reports, from upig_v10_htmlbiased_results.zip
+             (same renaming rule: the zip names it upig_v7_htmlbiased_best.pt)
     xaiv8/   (MODELS_DIR=models/xaiv8)  upig_v8_htmlweighted_best.pt + reports, from upig_v8_htmlweighted_results.zip
     xaiv5/   (MODELS_DIR=models/xaiv5)
       upig_v5_xai_best.pt, thresholds_from_val.json
@@ -268,7 +275,8 @@ loading fails, because the two files would come from different runs. Do not edit
 What v6, v7 and v8 change in the response: the screenshot only adds a bounded adjustment to the URL+HTML logit. The
 caps are stored in the checkpoint. v6 has `visual_cap_html = 0`, so **with v6 the screenshot does not change the
 decision when HTML is captured** (`full` gives the same probability as `url_html`); it still matters when HTML is
-missing (`url_image`, cap 5). In v7 and v8 the cap is 3, so the screenshot always counts. Scan results add `text_probability` / `text_threshold`
+missing (`url_image`, cap 5). In v7 and v8 the cap is 3 (2.5 in v10, 1.5 in v11), so the screenshot always counts. Scan results
+add `model` (the version that scored the page, e.g. `v7` or `v11`), `text_probability` / `text_threshold`
 (URL+HTML alone) and `screenshot_effect` (`adjustment_logit`, `cap_logit`, `changed_label`, and the screenshot
 CNN's own `image_only_probability`). The crawler already captures what v6, v7 and v8 expect:
 a 1440x900 viewport at device scale 1, not the full page.
@@ -276,8 +284,8 @@ a 1440x900 viewport at device scale 1, not the full page.
 Check the bundle after copying it:
 
 ```powershell
-python tools/verify_model_bundle.py                # MODELS_DIR (default models/xaiv7)
-python tools/verify_model_bundle.py models/xaiv6   # another folder
+python tools/verify_model_bundle.py                # MODELS_DIR (default models/xaiv11)
+python tools/verify_model_bundle.py models/xaiv7   # another folder
 ```
 
 If the checkpoint is missing, the server still starts so `/docs` and `/health` work; inference endpoints
@@ -300,13 +308,50 @@ v6, v7 and v8 were trained and tested on the same split (7,733 TEST pages, thres
 
 v7 beats v6 on pages with a screenshot (paired by page: 158 only v7 gets right, 102 only v6; F1 +1.55 points, 95%
 interval by domain +0.63 to +2.49). v7 and v8 are too close to separate on this TEST set. Thresholds and scores of
-different versions are not comparable: v7 and v8 are temperature-calibrated. v7 is the default since 2026-12-16.
+different versions are not comparable: v7 and v8 are temperature-calibrated. v7 was the default from 2026-12-16
+to 2026-12-25 (then v10, now v11, below).
 
 Known weakness of v7: sign-in pages of well-known sites. On 31 legitimate pages captured with this crawler on
 2026-12-16 (hand-picked, about half of them sign-in pages) the false alarms were v6 4, v7 7, v8 5. v7 flagged the
 GitHub, Instagram, Google and Bitbucket sign-in pages, each pushed up by the screenshot. The sample is too small to rank
 the versions, but TEST has only 27 legitimate sign-in pages with a screenshot (wrong: v6 2, v7 5, v8 7), so its
 overall numbers say little about this case.
+
+**v10** (2026-12-25) is the v7 network and code retrained with about 5,900 extra pages: well-known and hard
+legitimate sites (many sign-in pages), and phishing on economy, famous-brand and free-hosting sites. Its TEST set is
+not v7's (8,768 pages), so its own report cannot be set beside v7's. The VAL thresholds moved: `url` and `url_image`
+0.31 (v7 0.37), `url_html` and `full` 0.36 (v7 0.31). Two fair comparisons:
+
+| | v7 | v10 |
+|---|---|---|
+| 6,767 TEST pages in both TEST sets: F1 `full` (3,150 pages) | **92.75%** | 92.39% |
+| same pages: F1 `url_html` | 93.43% | 93.41% |
+| same pages: F1 `url` / false alarms | **89.05%** / **386** | 87.51% / 613 |
+| 1,039 TEST pages of the extra data (never seen by v7): errors `full` | 75 | **60** |
+| same pages: false alarms on well-known / hard legitimate sites (73 / 306) | 26 / 32 | **14 / 13** |
+| same pages: missed phishing, `full` (558 "more" / 63 economy pages) | **15 / 2** | 25 / 8 |
+| same pages: errors `url_html` | **83** | 106 |
+
+v10 raises fewer false alarms on sign-in pages of well-known sites, but misses more phishing (mostly on weebly.com
+and gitbook.io) and is slightly worse on the old pages. Its gains on the extra data come from the same crawl it was
+trained on. v10 was the default from 2026-12-25 to 2026-12-26 (fewer false alarms on legitimate sign-in pages and on
+legitimate pages whose URL carries a query, such as `thesai.org/Publications/CallForPaper?code=IJACSA`: v7 0.897,
+v10 0.027).
+
+**v11** (2026-12-26, the default) is the v7 network and code retrained with the v10 data plus about 2,900 benign
+pages on free hosting platforms (vercel.app, github.io, weebly.com, gitbook.io, netlify.app and others; folder
+`benign_hosting`). In v10 each hosting platform was one split unit, so all of weebly.com and gitbook.io sat in TEST
+and VAL/TEST had almost no legitimate hosted pages. v11 splits the new pages by their full host (each tenant site is
+its own unit) and keeps every v10 page in its v10 split. Its TEST set has 9,321 pages, so its own report cannot be set
+beside v10's. The VAL thresholds moved: `url` and `url_image` 0.42 (v10 0.31), `url_html` and `full` 0.39 (v10
+0.36); the screenshot cap with HTML is 1.5 (v10 2.5). On the hosting platforms in TEST
+(`models/xaiv11/hosting_platform_test_report.csv`), v11 catches 96.4% of the 838 phishing pages in `full` mode
+(weebly.com 97.3%, gitbook.io 91.7%), but only 63.2% of the 554 legitimate hosted pages pass in `full` (57.2%
+`url_html`, 39.0% `url`): a legitimate site on a free hosting platform is still often flagged.
+
+Set `MODELS_DIR=models/xaiv10` (or `models/xaiv7`) to run an older version. A `MODELS_DIR` line in `.env` overrides
+the default. The app and the RAG service need no change: they read the thresholds, caps and XAI fields from each
+response.
 
 ## 2. Run locally (Windows / PowerShell)
 

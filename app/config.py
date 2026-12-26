@@ -17,7 +17,7 @@ def _bool(name: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
-    models_dir: Path = ROOT / "models" / "xaiv7"  # also models/xaiv6, models/xaiv8, models/xaiv5
+    models_dir: Path = ROOT / "models" / "xaiv11"  # also models/xaiv10, models/xaiv7, models/xaiv6, models/xaiv8, models/xaiv5
     device: str = "auto"
     enable_browser: bool = True
     enable_requests: bool = True
@@ -54,7 +54,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        folder = Path(os.getenv("MODELS_DIR", "models/xaiv7"))
+        folder = Path(os.getenv("MODELS_DIR", "models/xaiv11"))
         if not folder.is_absolute():
             folder = ROOT / folder
         bkb_dir = Path(os.getenv("BKB_DIR", "data/bkb").strip() or "data/bkb")

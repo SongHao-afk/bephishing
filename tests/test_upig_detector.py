@@ -1,4 +1,4 @@
-"""UPIGDetector contract tests on tiny RANDOMLY INITIALIZED v5 to v8 checkpoints (outputs carry no meaning)."""
+"""UPIGDetector contract tests on tiny RANDOMLY INITIALIZED v5 to v11 checkpoints (outputs carry no meaning)."""
 import json
 from pathlib import Path
 
@@ -18,14 +18,22 @@ HTML = ('<html><head><title>Sign in</title></head><body><form method="post" acti
         '<input type="text" name="u"/><input type="password" name="p"/></form>'
         '<p>Please sign in to your account to continue.</p></body></html>')
 SPEC = {spec.key: spec for spec in SPECS}
-KEYS = ["v6", "v7", "v8", "v5"]
-BOUNDED = ["v6", "v7", "v8"]  # URL+HTML logit + bounded screenshot adjustment
+KEYS = ["v6", "v7", "v10", "v11", "v8", "v5"]
+BOUNDED = ["v6", "v7", "v10", "v11", "v8"]  # URL+HTML logit + bounded screenshot adjustment
 HPARAMS = {
     "v6": dict(d=32, host_max=96, path_max=192, html_byte_max=1536, image_w=64, image_h=40, graph_layers=2,
                visual_cap_html=2.5, visual_cap_nohtml=5.0),
     "v7": dict(d=32, host_max=96, path_max=192, html_byte_max=1536, image_w=64, image_h=40, graph_layers=2,
                visual_cap_html=3.0, visual_cap_nohtml=5.0, image_encoder="mnv3_large", text_scale_html=0.6,
                text_scale_url=0.8),
+    # v10 is the v7 network (same module); the real run chose a smaller screenshot cap with HTML
+    "v10": dict(d=32, host_max=96, path_max=192, html_byte_max=1536, image_w=64, image_h=40, graph_layers=2,
+                visual_cap_html=2.5, visual_cap_nohtml=5.0, image_encoder="mnv3_large", text_scale_html=0.54,
+                text_scale_url=0.84),
+    # v11 is the v7 network too; its run chose an even smaller screenshot cap with HTML (1.5)
+    "v11": dict(d=32, host_max=96, path_max=192, html_byte_max=1536, image_w=64, image_h=40, graph_layers=2,
+                visual_cap_html=1.5, visual_cap_nohtml=5.0, image_encoder="mnv3_large", text_scale_html=0.57,
+                text_scale_url=0.85),
     "v8": dict(d=32, host_max=96, path_max=192, html_byte_max=1536, image_w=64, image_h=40, graph_layers=2,
                visual_cap_html=3.0, visual_cap_nohtml=4.0, text_scale_html=0.5, text_scale_url=0.7,
                image_scale=0.65, image_bias=0.3, image_prior_logit=-0.2),
@@ -72,7 +80,7 @@ def test_modes_follow_available_inputs(tmp_path, key):
     for html, image, mode in [(None, None, "url"), (HTML, None, "url_html"),
                               (None, shot, "url_image"), (HTML, shot, "full")]:
         out = det.predict("https://example.org/login", html, image)
-        assert out["mode"] == mode
+        assert out["mode"] == mode and out["model"] == key
         assert out["threshold"] == THRESHOLDS[mode]
         assert 0.0 <= out["phishing_probability"] <= 1.0
         assert out["prediction"] == ("PHISHING" if out["phishing_probability"] >= out["threshold"] else "BENIGN")
@@ -126,10 +134,20 @@ def test_prediction_matches_training_module(tmp_path, key):
     assert det.predict("https://example.org/login", HTML, shot)["phishing_logit"] == pytest.approx(expected, abs=1e-6)
 
 
-def test_default_version_is_v7(tmp_path):
-    assert Settings().models_dir.name == "xaiv7" == MODEL_DIR.name
+def test_default_version_is_v11(tmp_path):
+    assert Settings().models_dir.name == "xaiv11" == MODEL_DIR.name
     for key in KEYS:
         write_checkpoint(tmp_path, key)
+    assert UPIGDetector(tmp_path, torch.device("cpu")).model_key == "v11"
+
+
+def test_v10_loads_from_its_own_folder(tmp_path):
+    write_checkpoint(tmp_path, "v10")
+    assert UPIGDetector(tmp_path, torch.device("cpu")).model_key == "v10"
+
+
+def test_v7_loads_from_its_own_folder(tmp_path):
+    write_checkpoint(tmp_path, "v7")
     assert UPIGDetector(tmp_path, torch.device("cpu")).model_key == "v7"
 
 
@@ -151,7 +169,9 @@ def test_unreadable_or_missing_screenshot_keeps_html(tmp_path, key):
 
 
 def test_missing_checkpoint(tmp_path):
-    assert CHECKPOINT_NAME == "upig_v7_htmlbiased_best.pt" and "upig_v5_xai_best.pt" in CHECKPOINT_NAMES
+    assert CHECKPOINT_NAME == "upig_v11_htmlbiased_best.pt" and "upig_v10_htmlbiased_best.pt" in CHECKPOINT_NAMES
+    assert "upig_v7_htmlbiased_best.pt" in CHECKPOINT_NAMES
+    assert "upig_v5_xai_best.pt" in CHECKPOINT_NAMES
     assert set(REQUIRED_FILES) == set(CHECKPOINT_NAMES)  # /health and the loader accept the same files
     with pytest.raises(FileNotFoundError, match=CHECKPOINT_NAME):
         UPIGDetector(tmp_path, torch.device("cpu"))

@@ -1,0 +1,931 @@
+===== Run
+{"run_mode": "full", "arch": "upig-v7-htmlbiased-xai", "saved_at": "2026-12-25 22:28:05", "stage_a_checkpoint": true, "fusion_checkpoint": true, "evaluated": true, "finished_all_cells": true}
+
+===== f1 (%) — all sources, VAL thresholds
+split           train    val   test
+requested_mode                     
+full            97.00  91.04  91.67
+url             89.27  81.48  86.77
+url_html        96.34  87.92  90.53
+url_image       91.77  85.97  88.12
+
+===== accuracy (%) — all sources, VAL thresholds
+split           train    val   test
+requested_mode                     
+full            97.27  91.71  91.94
+url             90.05  83.19  87.00
+url_html        96.65  88.85  90.70
+url_image       92.47  87.20  88.58
+
+===== TEST by source (requested modalities present)
+           source requested_mode    n  accuracy       f1  roc_auc  specificity
+              all            url 9321  0.869971 0.867657 0.948778     0.831357
+ bs_benign_famous            url   73  0.794521 0.000000      NaN     0.794521
+   bs_benign_hard            url  306  0.915033 0.000000      NaN     0.915033
+bs_benign_hosting            url  553  0.388788 0.000000      NaN     0.388788
+ bs_phish_economy            url   63  0.904762 0.950000      NaN     0.000000
+  bs_phish_famous            url   39  0.948718 0.973684      NaN     0.000000
+    bs_phish_more            url  558  0.948029 0.973321      NaN     0.000000
+     crawl_benign            url  627  0.995215 0.000000      NaN     0.995215
+             pbl6            url 3004  0.869174 0.858582 0.937237     0.867809
+       phishpedia            url  487  0.956879 0.977964      NaN     0.000000
+      phreshphish            url 3611  0.895043 0.899229 0.968950     0.864759
+              all       url_html 9321  0.906984 0.905298 0.976031     0.866332
+ bs_benign_famous       url_html   73  0.808219 0.000000      NaN     0.808219
+   bs_benign_hard       url_html  306  0.954248 0.000000      NaN     0.954248
+bs_benign_hosting       url_html  553  0.571429 0.000000      NaN     0.571429
+ bs_phish_economy       url_html   63  0.825397 0.904348      NaN     0.000000
+  bs_phish_famous       url_html   39  1.000000 1.000000      NaN     0.000000
+    bs_phish_more       url_html  558  0.956989 0.978022      NaN     0.000000
+     crawl_benign       url_html  627  0.993620 0.000000      NaN     0.993620
+             pbl6       url_html 3004  0.896471 0.890145 0.964854     0.876989
+       phishpedia       url_html  487  0.985626 0.992761      NaN     0.000000
+      phreshphish       url_html 3611  0.932152 0.935577 0.988758     0.890572
+              all      url_image 5704  0.880259 0.868375 0.956001     0.867440
+ bs_benign_famous      url_image   73  0.753425 0.000000      NaN     0.753425
+   bs_benign_hard      url_image  306  0.934641 0.000000      NaN     0.934641
+bs_benign_hosting      url_image  553  0.533454 0.000000      NaN     0.533454
+ bs_phish_economy      url_image   63  0.888889 0.941176      NaN     0.000000
+  bs_phish_famous      url_image   39  0.923077 0.960000      NaN     0.000000
+    bs_phish_more      url_image  558  0.899642 0.947170      NaN     0.000000
+     crawl_benign      url_image  627  0.996810 0.000000      NaN     0.996810
+             pbl6      url_image 2998  0.897598 0.885234 0.956036     0.923407
+       phishpedia      url_image  487  0.975359 0.987526      NaN     0.000000
+              all           full 5704  0.911641 0.903151 0.972025     0.893137
+ bs_benign_famous           full   73  0.794521 0.000000      NaN     0.794521
+   bs_benign_hard           full  306  0.960784 0.000000      NaN     0.960784
+bs_benign_hosting           full  553  0.631103 0.000000      NaN     0.631103
+ bs_phish_economy           full   63  0.857143 0.923077      NaN     0.000000
+  bs_phish_famous           full   39  1.000000 1.000000      NaN     0.000000
+    bs_phish_more           full  558  0.949821 0.974265      NaN     0.000000
+     crawl_benign           full  627  0.996810 0.000000      NaN     0.996810
+             pbl6           full 2998  0.923949 0.916176 0.972289     0.933824
+       phishpedia           full  487  0.987680 0.993802      NaN     0.000000
+
+===== Screenshot reliance (val/test)
+split                    source  n_url_html_image  screenshot_flip_rate  flips_fixing_error  flips_causing_error  mean_abs_visual_adjustment  saturated_at_cap_rate  visual_share_of_evidence  url_html_f1  full_f1  image_only_f1  image_only_accuracy
+  val                       all              4838                0.0684                 288                   43                      0.7641                 0.1346                    0.1898       0.8225   0.8857         0.7347               0.7987
+  val          bs_benign_famous                46                0.0217                   0                    1                      0.5395                 0.0217                    0.1659       0.0000   0.0000         0.0000               0.7174
+  val            bs_benign_hard               230                0.0348                   6                    2                      0.5680                 0.0043                    0.1263       0.0000   0.0000         0.0000               0.9739
+  val         bs_benign_hosting               383                0.0783                  25                    5                      0.5996                 0.0183                    0.2470       0.0000   0.0000         0.0000               0.7023
+  val          bs_phish_economy                52                0.0192                   1                    0                      0.7077                 0.0385                    0.2037       0.8936   0.9053         0.6667               0.5000
+  val           bs_phish_famous                19                0.3158                   5                    1                      0.9332                 0.0526                    0.3260       0.8485   0.9730         0.7333               0.5789
+  val             bs_phish_more               117                0.0598                   3                    4                      0.7697                 0.1368                    0.2247       0.8910   0.8857         0.6474               0.4786
+  val              crawl_benign               653                0.0015                   1                    0                      0.4280                 0.0123                    0.0777       0.0000   0.0000         0.0000               0.9173
+  val                      pbl6              2865                0.0949                 244                   28                      0.8440                 0.1654                    0.2337       0.8090   0.8989         0.7662               0.8049
+  val                phishpedia               473                0.0106                   3                    2                      0.9929                 0.2981                    0.1688       0.9958   0.9968         0.8364               0.7188
+  val benign_with_password_form               118                0.0678                   6                    2                      0.7396                 0.0339                    0.2503       0.0000   0.0000         0.0000               0.6780
+ test                       all              5704                0.0417                 177                   61                      0.7377                 0.1352                    0.1759       0.8840   0.9032         0.7617               0.8028
+ test          bs_benign_famous                73                0.0685                   2                    3                      0.6794                 0.0959                    0.2308       0.0000   0.0000         0.0000               0.6027
+ test            bs_benign_hard               306                0.0065                   2                    0                      0.5053                 0.0065                    0.1025       0.0000   0.0000         0.0000               0.9673
+ test         bs_benign_hosting               553                0.1175                  49                   16                      0.6098                 0.0452                    0.2532       0.0000   0.0000         0.0000               0.7613
+ test          bs_phish_economy                63                0.0317                   2                    0                      0.8157                 0.1905                    0.1907       0.9043   0.9231         0.7400               0.5873
+ test           bs_phish_famous                39                0.0000                   0                    0                      0.8377                 0.0769                    0.1869       1.0000   1.0000         0.7619               0.6154
+ test             bs_phish_more               558                0.0287                   6                   10                      0.7949                 0.1057                    0.2093       0.9780   0.9743         0.8115               0.6828
+ test              crawl_benign               627                0.0032                   2                    0                      0.3923                 0.0048                    0.0684       0.0000   0.0000         0.0000               0.9617
+ test                      pbl6              2998                0.0477                 112                   31                      0.8038                 0.1785                    0.2014       0.8905   0.9162         0.7768               0.8075
+ test                phishpedia               487                0.0062                   2                    1                      0.9921                 0.2567                    0.1760       0.9928   0.9938         0.8391               0.7228
+ test benign_with_password_form               117                0.0940                   7                    4                      0.7045                 0.0256                    0.2414       0.0000   0.0000         0.0000               0.6325
+
+===== Thresholds from VAL
+{"url": 0.41999999999999993, "url_html": 0.38999999999999996, "url_image": 0.41999999999999993, "full": 0.38999999999999996}
+
+===== Visual caps + text temperature
+{"visual_cap_html": 1.5, "visual_cap_nohtml": 5.0, "text_scale_html": 0.5675143584796352, "text_scale_url": 0.8534427952317793}
+
+===== Stage C0 text temperature (fusion holdout)
+{
+ "fit_on": "fusion holdout (TRAIN domains stage A never saw), rows weighted to the TRAIN source mix",
+ "clip": [
+  0.1,
+  1.0
+ ],
+ "source_weights": {
+  "pbl6": 0.7615754218488548,
+  "phreshphish": 1.7227587861176168,
+  "crawl_benign": 0.7188215451715415,
+  "phishpedia": 0.7526185871559362,
+  "bs_benign_hard": 0.8142000119136908,
+  "bs_benign_hosting": 0.7494121316938912,
+  "bs_phish_more": 0.9816173305631112,
+  "bs_benign_famous": 0.7818640165507265,
+  "bs_phish_economy": 0.8698888966169411,
+  "bs_phish_famous": 1.0746856752589136
+ },
+ "rows": {
+  "url_html": 12721,
+  "url": 12721
+ },
+ "rows_by_source": {
+  "url_html": {
+   "pbl6": 5752,
+   "phreshphish": 3139,
+   "crawl_benign": 1424,
+   "phishpedia": 945,
+   "bs_benign_hard": 534,
+   "bs_benign_hosting": 496,
+   "bs_phish_more": 188,
+   "bs_benign_famous": 124,
+   "bs_phish_economy": 88,
+   "bs_phish_famous": 31
+  },
+  "url": {
+   "pbl6": 5752,
+   "phreshphish": 3139,
+   "crawl_benign": 1424,
+   "phishpedia": 945,
+   "bs_benign_hard": 534,
+   "bs_benign_hosting": 496,
+   "bs_phish_more": 188,
+   "bs_benign_famous": 124,
+   "bs_phish_economy": 88,
+   "bs_phish_famous": 31
+  }
+ },
+ "before": {
+  "url_html": {
+   "nll": 0.22444830747178213,
+   "ece_10bin": 0.04388571256334656,
+   "error_rate_at_0_5": 0.07599339228982961,
+   "median_abs_logit": 6.545694828033447,
+   "share_abs_logit_over_5": 0.6409873437622828
+  },
+  "url": {
+   "nll": 0.2817679349821516,
+   "ece_10bin": 0.020282049219419767,
+   "error_rate_at_0_5": 0.1198702250378826,
+   "median_abs_logit": 3.0283894538879395,
+   "share_abs_logit_over_5": 0.28307522993475354
+  }
+ },
+ "after": {
+  "url_html": {
+   "nll": 0.18736043444936015,
+   "ece_10bin": 0.03673708184119234,
+   "error_rate_at_0_5": 0.07599339228982961,
+   "median_abs_logit": 3.7147758011348677,
+   "share_abs_logit_over_5": 0.32206587532426695
+  },
+  "url": {
+   "nll": 0.2787458645764552,
+   "ece_10bin": 0.01235156204740017,
+   "error_rate_at_0_5": 0.1198702250378826,
+   "median_abs_logit": 2.5845571605765647,
+   "share_abs_logit_over_5": 0.20273563399103844
+  }
+ },
+ "text_scale_html": 0.5675143584796352,
+ "text_scale_url": 0.8534427952317793,
+ "val_auc_before_after": {
+  "url": [
+   0.9108343710740341,
+   0.9108343710740341
+  ],
+  "url_html": [
+   0.9639339005091357,
+   0.9639339005091356
+  ]
+ }
+}
+
+===== Fusion holdout split
+{
+ "fusion_frac_image_domains": 0.25,
+ "fusion_frac_noimage_domains": 0.1,
+ "text_rows": 55246,
+ "text_share_of_train": 0.8128356408256948,
+ "text_domains": 35455,
+ "fusion_rows": 12721,
+ "fusion_rows_with_image_stage_c": 9453,
+ "fusion_rows_without_image_c0_only": 3268,
+ "fusion_domains": 8519,
+ "stage_b_graph_images": 28361,
+ "hf_dropped_near_dup_of_fusion_screenshots": 19,
+ "hf_kept_for_stage_b": 6718,
+ "stage_b_graph_images_near_dup_of_fusion_le4bits_audit_only": 4024,
+ "by_source_label": [
+  {
+   "src": "bs_benign_famous",
+   "y": 0,
+   "rows": 518,
+   "images": 517,
+   "holdout_rows": 124,
+   "holdout_images": 124,
+   "holdout_row_share": 0.2393822394,
+   "holdout_image_share": 0.2398452611
+  },
+  {
+   "src": "bs_benign_hard",
+   "y": 0,
+   "rows": 2323,
+   "images": 2323,
+   "holdout_rows": 534,
+   "holdout_images": 534,
+   "holdout_row_share": 0.2298751614,
+   "holdout_image_share": 0.2298751614
+  },
+  {
+   "src": "bs_benign_hosting",
+   "y": 0,
+   "rows": 1986,
+   "images": 1986,
+   "holdout_rows": 496,
+   "holdout_images": 496,
+   "holdout_row_share": 0.2497482377,
+   "holdout_image_share": 0.2497482377
+  },
+  {
+   "src": "bs_phish_economy",
+   "y": 1,
+   "rows": 409,
+   "images": 408,
+   "holdout_rows": 88,
+   "holdout_images": 88,
+   "holdout_row_share": 0.2151589242,
+   "holdout_image_share": 0.2156862745
+  },
+  {
+   "src": "bs_phish_famous",
+   "y": 1,
+   "rows": 178,
+   "images": 178,
+   "holdout_rows": 31,
+   "holdout_images": 31,
+   "holdout_row_share": 0.1741573034,
+   "holdout_image_share": 0.1741573034
+  },
+  {
+   "src": "bs_phish_more",
+   "y": 1,
+   "rows": 986,
+   "images": 986,
+   "holdout_rows": 188,
+   "holdout_images": 188,
+   "holdout_row_share": 0.1906693712,
+   "holdout_image_share": 0.1906693712
+  },
+  {
+   "src": "crawl_benign",
+   "y": 0,
+   "rows": 5469,
+   "images": 5469,
+   "holdout_rows": 1424,
+   "holdout_images": 1424,
+   "holdout_row_share": 0.2603766685,
+   "holdout_image_share": 0.2603766685
+  },
+  {
+   "src": "pbl6",
+   "y": 0,
+   "rows": 12982,
+   "images": 12699,
+   "holdout_rows": 3202,
+   "holdout_images": 3173,
+   "holdout_row_share": 0.2466492066,
+   "holdout_image_share": 0.2498621939
+  },
+  {
+   "src": "pbl6",
+   "y": 1,
+   "rows": 10423,
+   "images": 9448,
+   "holdout_rows": 2550,
+   "holdout_images": 2450,
+   "holdout_row_share": 0.244651252,
+   "holdout_image_share": 0.2593141406
+  },
+  {
+   "src": "phishpedia",
+   "y": 1,
+   "rows": 3800,
+   "images": 3800,
+   "holdout_rows": 945,
+   "holdout_images": 945,
+   "holdout_row_share": 0.2486842105,
+   "holdout_image_share": 0.2486842105
+  },
+  {
+   "src": "phreshphish",
+   "y": 0,
+   "rows": 14255,
+   "images": 0,
+   "holdout_rows": 1438,
+   "holdout_images": 0,
+   "holdout_row_share": 0.1008768853,
+   "holdout_image_share": null
+  },
+  {
+   "src": "phreshphish",
+   "y": 1,
+   "rows": 14638,
+   "images": 0,
+   "holdout_rows": 1701,
+   "holdout_images": 0,
+   "holdout_row_share": 0.1162043995,
+   "holdout_image_share": null
+  }
+ ]
+}
+
+===== Visual cap calibration (VAL)
+{
+ "html": [
+  {
+   "cap": 1.0,
+   "rows": 2865,
+   "text_only_f1": 0.8089795918,
+   "val_f1": 0.876568191,
+   "f1_drop": -0.0675885992,
+   "flips": 211,
+   "flip_rate": 0.0736474695,
+   "flips_fixing_error": 187,
+   "flips_causing_error": 24,
+   "mean_abs_visual": 0.6729753017,
+   "visual_share": 0.195597746
+  },
+  {
+   "cap": 1.5,
+   "rows": 2865,
+   "text_only_f1": 0.8089795918,
+   "val_f1": 0.8988764045,
+   "f1_drop": -0.0898968127,
+   "flips": 272,
+   "flip_rate": 0.094938918,
+   "flips_fixing_error": 244,
+   "flips_causing_error": 28,
+   "mean_abs_visual": 0.8439511061,
+   "visual_share": 0.233678907
+  },
+  {
+   "cap": 2.0,
+   "rows": 2865,
+   "text_only_f1": 0.8089795918,
+   "val_f1": 0.9050861033,
+   "f1_drop": -0.0961065115,
+   "flips": 307,
+   "flip_rate": 0.1071553229,
+   "flips_fixing_error": 269,
+   "flips_causing_error": 38,
+   "mean_abs_visual": 0.9548665285,
+   "visual_share": 0.2565121738
+  },
+  {
+   "cap": 2.5,
+   "rows": 2865,
+   "text_only_f1": 0.8089795918,
+   "val_f1": 0.9076369452,
+   "f1_drop": -0.0986573534,
+   "flips": 319,
+   "flip_rate": 0.1113438045,
+   "flips_fixing_error": 278,
+   "flips_causing_error": 41,
+   "mean_abs_visual": 1.0282446146,
+   "visual_share": 0.2708845346
+  },
+  {
+   "cap": 3.0,
+   "rows": 2865,
+   "text_only_f1": 0.8089795918,
+   "val_f1": 0.9106928314,
+   "f1_drop": -0.1017132396,
+   "flips": 329,
+   "flip_rate": 0.1148342059,
+   "flips_fixing_error": 287,
+   "flips_causing_error": 42,
+   "mean_abs_visual": 1.0781123638,
+   "visual_share": 0.2803389676
+  }
+ ],
+ "nohtml": [
+  {
+   "cap": 2.5,
+   "rows": 2865,
+   "text_only_f1": 0.7034120735,
+   "val_f1": 0.8032646048,
+   "f1_drop": -0.0998525313,
+   "flips": 406,
+   "flip_rate": 0.1417102967,
+   "flips_fixing_error": 313,
+   "flips_causing_error": 93,
+   "mean_abs_visual": 1.2756390572,
+   "visual_share": 0.3887917307
+  },
+  {
+   "cap": 3.5,
+   "rows": 2865,
+   "text_only_f1": 0.7034120735,
+   "val_f1": 0.8193795155,
+   "f1_drop": -0.115967442,
+   "flips": 445,
+   "flip_rate": 0.1553228621,
+   "flips_fixing_error": 349,
+   "flips_causing_error": 96,
+   "mean_abs_visual": 1.4086205959,
+   "visual_share": 0.4125992874
+  },
+  {
+   "cap": 5.0,
+   "rows": 2865,
+   "text_only_f1": 0.7034120735,
+   "val_f1": 0.8298230834,
+   "f1_drop": -0.1264110099,
+   "flips": 470,
+   "flip_rate": 0.1640488656,
+   "flips_fixing_error": 372,
+   "flips_causing_error": 98,
+   "mean_abs_visual": 1.5052921772,
+   "visual_share": 0.4287741704
+  }
+ ],
+ "policy": {
+  "html": {
+   "chosen": 1.5,
+   "rule": "largest cap within the F1-drop / flip-rate / visual-share limits",
+   "candidates": [
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0
+   ],
+   "max_f1_drop": 0.01,
+   "max_flip_rate": 0.1,
+   "max_visual_share": 0.35
+  },
+  "nohtml": {
+   "chosen": 5.0,
+   "rule": "best VAL F1 without HTML (ties: smaller cap)",
+   "candidates": [
+    2.5,
+    3.5,
+    5.0
+   ]
+  }
+ }
+}
+
+===== Image-only head
+{
+ "test": {
+  "n": 5704,
+  "accuracy": 0.8027699859747546,
+  "precision": 0.8143115942028986,
+  "recall": 0.7154795065658576,
+  "f1": 0.7617030290192756,
+  "roc_auc": 0.8670932461136281,
+  "tn": 2781,
+  "fp": 410,
+  "fn": 715,
+  "tp": 1798,
+  "specificity": 0.8715136320902538
+ },
+ "hf_holdout": {
+  "n": 739,
+  "accuracy": 0.9161028416779432,
+  "precision": 0.0,
+  "recall": 0.0,
+  "f1": 0.0,
+  "roc_auc": null,
+  "tn": 677,
+  "fp": 62,
+  "fn": 0,
+  "tp": 0,
+  "specificity": 0.9161028416779432
+ }
+}
+
+===== v11 hosting platforms on TEST (VAL thresholds)
+           platform  benign_from_hosting_set  benign_n  benign_spec_full  benign_spec_url_html  benign_spec_url  phishing_n  phishing_recall_full  phishing_recall_url_html  phishing_recall_url
+                ALL                      553       554            0.6318                0.5722           0.3899         838                0.9642                    0.9666               0.9737
+         weebly.com                      132       132            0.5379                0.4621           0.1970         706                0.9731                    0.9773               0.9773
+         gitbook.io                      174       175            0.5257                0.4686           0.3771         132                0.9167                    0.9091               0.9545
+          github.io                       18        18            0.6667                0.6667           0.3333           0                   NaN                       NaN                  NaN
+        netlify.app                       18        18            0.8333                0.8333           0.5556           0                   NaN                       NaN                  NaN
+       blogspot.com                       17        17            0.7647                0.8824           0.7059           0                   NaN                       NaN                  NaN
+          pages.dev                       17        17            0.8824                0.7647           0.6471           0                   NaN                       NaN                  NaN
+           surge.sh                       16        16            0.8750                0.8125           0.8750           0                   NaN                       NaN                  NaN
+            web.app                       16        16            0.5625                0.5000           0.3125           0                   NaN                       NaN                  NaN
+          gitlab.io                       15        15            0.8000                0.7333           0.3333           0                   NaN                       NaN                  NaN
+         vercel.app                       15        15            0.6667                0.4667           0.0667           0                   NaN                       NaN                  NaN
+        workers.dev                       15        15            0.8667                0.8000           0.7333           0                   NaN                       NaN                  NaN
+    firebaseapp.com                       14        14            0.7857                0.6429           0.2143           0                   NaN                       NaN                  NaN
+      wordpress.com                       14        14            1.0000                0.9286           0.8571           0                   NaN                       NaN                  NaN
+            fly.dev                       13        13            0.8462                0.7692           0.7692           0                   NaN                       NaN                  NaN
+       onrender.com                       12        12            0.4167                0.3333           0.0833           0                   NaN                       NaN                  NaN
+     framer.website                        9         9            0.7778                0.8889           0.5556           0                   NaN                       NaN                  NaN
+     amplifyapp.com                        8         8            0.8750                0.7500           0.8750           0                   NaN                       NaN                  NaN
+        appspot.com                        7         7            0.8571                0.5714           0.2857           0                   NaN                       NaN                  NaN
+  azurewebsites.net                        4         4            0.7500                0.7500           0.7500           0                   NaN                       NaN                  NaN
+      herokuapp.com                        4         4            0.5000                0.7500           0.2500           0                   NaN                       NaN                  NaN
+        notion.site                        4         4            0.7500                0.7500           0.7500           0                   NaN                       NaN                  NaN
+azurestaticapps.net                        3         3            0.6667                1.0000           0.0000           0                   NaN                       NaN                  NaN
+         framer.app                        3         3            0.0000                0.0000           0.0000           0                   NaN                       NaN                  NaN
+          glitch.me                        2         2            0.5000                0.5000           0.0000           0                   NaN                       NaN                  NaN
+        railway.app                        2         2            0.5000                0.5000           0.5000           0                   NaN                       NaN                  NaN
+         replit.app                        1         1            1.0000                0.0000           1.0000           0                   NaN                       NaN                  NaN
+
+===== v11 benign_hosting split by platform
+split                train  val  test
+hosting_platform                     
+amplifyapp.com          55    7     8
+appspot.com             56    7     7
+azurestaticapps.net     18    2     3
+azurewebsites.net       48    6     4
+blogspot.com           142   17    17
+firebaseapp.com        109   14    14
+fly.dev                112   13    13
+framer.app              27    3     3
+framer.website          67   10     9
+gitbook.io               0    0   174
+github.io              136   16    18
+gitlab.io              133   20    15
+glitch.me               17    2     2
+herokuapp.com           30    2     4
+netlify.app            133   16    18
+notion.site             29    4     4
+onrender.com            87   12    12
+pages.dev              134   15    17
+railway.app             23    2     2
+replit.app              16    2     1
+surge.sh               111   13    16
+vercel.app             135   17    15
+web.app                119   15    16
+webflow.io               0  136     0
+weebly.com               0    0   132
+wordpress.com          118   14    14
+workers.dev            131   18    15
+
+===== New crawl (benign + Phishpedia)
+{
+ "roots": [
+  "/kaggle/input/datasets/haonguyen36/benign-host-kaggle/benign_hosting (benign)",
+  "/kaggle/input/datasets/haonguyen36/databosungfinal/kaggle_upload/benign_famous (benign)",
+  "/kaggle/input/datasets/haonguyen36/databosungfinal/kaggle_upload/benign_hard_economy (benign)",
+  "/kaggle/input/datasets/haonguyen36/databosungfinal/kaggle_upload/phishing_economy (phishing)",
+  "/kaggle/input/datasets/haonguyen36/databosungfinal/kaggle_upload/phishing_famous (phishing)",
+  "/kaggle/input/datasets/haonguyen36/databosungfinal/kaggle_upload/phishing_more (phishing)",
+  "/kaggle/input/notebooks/haonguyen36/datafromclaude1/benign_crawl_part1 (benign)",
+  "/kaggle/input/notebooks/haonguyen36/notebookc4335aa4eb/phishpedia_phish (phishing)",
+  "/kaggle/input/notebooks/honguyn36hihi/datafromclaude2/benign_crawl_part2 (benign)",
+  "/kaggle/input/notebooks/qtramm0412/datafromclaude4/benign_crawl_part4 (benign)"
+ ],
+ "used": true,
+ "rejected_by_reason": {
+  "benign:url_duplicate": 97,
+  "benign:html_duplicate": 10,
+  "phishing:html_duplicate": 73,
+  "phishing:url_duplicate": 343,
+  "benign:invalid_or_long_url": 1
+ },
+ "kept": 20351,
+ "split_method": "domain_aware_three_tier (same optimizer as CAO70K)",
+ "tier_thresholds_own_p33_p67": {
+  "bs_benign_famous": {
+   "url_len": {
+    "p33": 27.0,
+    "p67": 42.0
+   },
+   "html_bytes_size": {
+    "p33": 110781.6666666665,
+    "p67": 402786.9999999996
+   },
+   "html_tag_scan": {
+    "p33": 76.33333333333329,
+    "p67": 179.66666666666657
+   }
+  },
+  "bs_benign_hard": {
+   "url_len": {
+    "p33": 53.0,
+    "p67": 84.0
+   },
+   "html_bytes_size": {
+    "p33": 152521.66666666663,
+    "p67": 369258.0
+   },
+   "html_tag_scan": {
+    "p33": 110.0,
+    "p67": 377.0
+   }
+  },
+  "bs_benign_hosting": {
+   "url_len": {
+    "p33": 33.0,
+    "p67": 42.0
+   },
+   "html_bytes_size": {
+    "p33": 19059.666666666664,
+    "p67": 88745.33333333327
+   },
+   "html_tag_scan": {
+    "p33": 90.6666666666664,
+    "p67": 269.3333333333328
+   }
+  },
+  "bs_phish_economy": {
+   "url_len": {
+    "p33": 34.0,
+    "p67": 46.66666666666657
+   },
+   "html_bytes_size": {
+    "p33": 25959.999999999996,
+    "p67": 102768.99999999996
+   },
+   "html_tag_scan": {
+    "p33": 54.0,
+    "p67": 168.66666666666657
+   }
+  },
+  "bs_phish_famous": {
+   "url_len": {
+    "p33": 38.0,
+    "p67": 53.0
+   },
+   "html_bytes_size": {
+    "p33": 20999.99999999999,
+    "p67": 54050.99999999991
+   },
+   "html_tag_scan": {
+    "p33": 50.0,
+    "p67": 157.0
+   }
+  },
+  "bs_phish_more": {
+   "url_len": {
+    "p33": 32.0,
+    "p67": 40.0
+   },
+   "html_bytes_size": {
+    "p33": 28473.0,
+    "p67": 79776.9999999999
+   },
+   "html_tag_scan": {
+    "p33": 81.0,
+    "p67": 164.33333333333303
+   }
+  },
+  "crawl_benign": {
+   "url_len": {
+    "p33": 40.0,
+    "p67": 65.0
+   },
+   "html_bytes_size": {
+    "p33": 104768.66666666666,
+    "p67": 261333.33333333323
+   },
+   "html_tag_scan": {
+    "p33": 259.33333333333303,
+    "p67": 465.66666666666606
+   }
+  },
+  "phishpedia": {
+   "url_len": {
+    "p33": 47.0,
+    "p67": 74.0
+   },
+   "html_bytes_size": {
+    "p33": 8324.999999999998,
+    "p67": 27850.666666666653
+   },
+   "html_tag_scan": {
+    "p33": 65.0,
+    "p67": 158.0
+   }
+  }
+ },
+ "kept_domain_split_from_pbl6_or_cao70k": 4826,
+ "by_split": {
+  "train": 15669,
+  "val": 1976,
+  "test": 2706
+ },
+ "domains": 8206,
+ "domains_shared_with_pbl6_or_cao70k": 760,
+ "by_source_label": {
+  "bs_benign_famous/0": 638,
+  "bs_benign_hard/0": 2859,
+  "bs_benign_hosting/0": 2922,
+  "bs_phish_economy/1": 524,
+  "bs_phish_famous/1": 237,
+  "bs_phish_more/1": 1662,
+  "crawl_benign/0": 6749,
+  "phishpedia/1": 4760
+ },
+ "by_split_source": {
+  "test/bs_benign_famous": 73,
+  "test/bs_benign_hard": 306,
+  "test/bs_benign_hosting": 553,
+  "test/bs_phish_economy": 63,
+  "test/bs_phish_famous": 39,
+  "test/bs_phish_more": 558,
+  "test/crawl_benign": 627,
+  "test/phishpedia": 487,
+  "train/bs_benign_famous": 518,
+  "train/bs_benign_hard": 2323,
+  "train/bs_benign_hosting": 1986,
+  "train/bs_phish_economy": 409,
+  "train/bs_phish_famous": 178,
+  "train/bs_phish_more": 986,
+  "train/crawl_benign": 5469,
+  "train/phishpedia": 3800,
+  "val/bs_benign_famous": 47,
+  "val/bs_benign_hard": 230,
+  "val/bs_benign_hosting": 383,
+  "val/bs_phish_economy": 52,
+  "val/bs_phish_famous": 20,
+  "val/bs_phish_more": 118,
+  "val/crawl_benign": 653,
+  "val/phishpedia": 473
+ },
+ "hosting_split_by_host": true,
+ "hosting_split_optimizer": {
+  "loss": 0.00016549117571361627,
+  "samples_by_split": [
+   1979,
+   247,
+   247
+  ],
+  "domain_counts": [
+   1973,
+   247,
+   247
+  ],
+  "total_domains": 2467,
+  "target_counts": [
+   1978.4,
+   247.3,
+   247.3
+  ],
+  "candidates": 2
+ },
+ "hosting_platform_forced_split": {
+  "gitbook.io": "test",
+  "webflow.io": "val",
+  "weebly.com": "test"
+ },
+ "hosting_rows_split_from_dhash_or_domain": 449,
+ "hosting_platform_split": {
+  "amplifyapp.com": {
+   "train": 55,
+   "val": 7,
+   "test": 8
+  },
+  "appspot.com": {
+   "train": 56,
+   "val": 7,
+   "test": 7
+  },
+  "azurestaticapps.net": {
+   "train": 18,
+   "val": 2,
+   "test": 3
+  },
+  "azurewebsites.net": {
+   "train": 48,
+   "val": 6,
+   "test": 4
+  },
+  "blogspot.com": {
+   "train": 142,
+   "val": 17,
+   "test": 17
+  },
+  "firebaseapp.com": {
+   "train": 109,
+   "val": 14,
+   "test": 14
+  },
+  "fly.dev": {
+   "train": 112,
+   "val": 13,
+   "test": 13
+  },
+  "framer.app": {
+   "train": 27,
+   "val": 3,
+   "test": 3
+  },
+  "framer.website": {
+   "train": 67,
+   "val": 10,
+   "test": 9
+  },
+  "gitbook.io": {
+   "train": 0,
+   "val": 0,
+   "test": 174
+  },
+  "github.io": {
+   "train": 136,
+   "val": 16,
+   "test": 18
+  },
+  "gitlab.io": {
+   "train": 133,
+   "val": 20,
+   "test": 15
+  },
+  "glitch.me": {
+   "train": 17,
+   "val": 2,
+   "test": 2
+  },
+  "herokuapp.com": {
+   "train": 30,
+   "val": 2,
+   "test": 4
+  },
+  "netlify.app": {
+   "train": 133,
+   "val": 16,
+   "test": 18
+  },
+  "notion.site": {
+   "train": 29,
+   "val": 4,
+   "test": 4
+  },
+  "onrender.com": {
+   "train": 87,
+   "val": 12,
+   "test": 12
+  },
+  "pages.dev": {
+   "train": 134,
+   "val": 15,
+   "test": 17
+  },
+  "railway.app": {
+   "train": 23,
+   "val": 2,
+   "test": 2
+  },
+  "replit.app": {
+   "train": 16,
+   "val": 2,
+   "test": 1
+  },
+  "surge.sh": {
+   "train": 111,
+   "val": 13,
+   "test": 16
+  },
+  "vercel.app": {
+   "train": 135,
+   "val": 17,
+   "test": 15
+  },
+  "web.app": {
+   "train": 119,
+   "val": 15,
+   "test": 16
+  },
+  "webflow.io": {
+   "train": 0,
+   "val": 136,
+   "test": 0
+  },
+  "weebly.com": {
+   "train": 0,
+   "val": 0,
+   "test": 132
+  },
+  "wordpress.com": {
+   "train": 118,
+   "val": 14,
+   "test": 14
+  },
+  "workers.dev": {
+   "train": 131,
+   "val": 18,
+   "test": 15
+  }
+ }
+}
+
+===== Hugging Face
+{
+ "attached": true,
+ "source": "/kaggle/input/notebooks/haonguyen36/caobenhuggingface/benign_screenshots.zip",
+ "kind": "zip",
+ "metadata_rows": 7924,
+ "rejected_by_reason": {
+  "domain_in_val_or_test": 185,
+  "duplicate_metadata_image_hash": 115,
+  "over_group_cap": 2,
+  "near_duplicate_of_val_test_image": 68,
+  "quality_collapsed_thin_strip": 29,
+  "duplicate_within_hf": 25,
+  "quality_extremely_sparse": 15,
+  "quality_almost_single_color": 7,
+  "quality_blank_flat": 2
+ },
+ "train": {
+  "0": 6737
+ },
+ "holdout": {
+  "0": 739
+ },
+ "groups_train": 5173,
+ "groups_holdout": 585
+}

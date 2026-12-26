@@ -133,9 +133,13 @@ class ScanManager:
                 job["_explanation"].update(state)
 
     def _add_sources(self, job_id: str, explanation: dict, result: dict | None = None):
+        request = source_request(explanation, job_id, result)
+        if not request["items"]:  # no sign to source (a benign page): nothing to ask the RAG service
+            self._set_explanation(job_id, status="completed", explanation={**explanation, "sources_status": "completed"})
+            return
         self._set_explanation(job_id, status="running")
         try:
-            sources = self.explainer.sources(source_request(explanation, job_id, result))
+            sources = self.explainer.sources(request)
             self._set_explanation(job_id, status="completed", explanation=merge_sources(explanation, sources))
         except Exception as exc:
             log.warning("No sources for the explanation of scan %s: %s", job_id, type(exc).__name__)

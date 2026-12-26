@@ -23,7 +23,7 @@ def by_code(grounded):
     return {s["code"]: s for s in grounded["signs"]}
 
 
-@pytest.mark.parametrize("key", ["v6", "v7", "v8", "v5"])
+@pytest.mark.parametrize("key", ["v6", "v7", "v10", "v11", "v8", "v5"])
 def test_signs_are_measured_by_rescoring_the_page(tmp_path, key):
     write_checkpoint(tmp_path, key)
     det = UPIGDetector(tmp_path, torch.device("cpu"))

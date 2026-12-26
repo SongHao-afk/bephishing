@@ -99,6 +99,7 @@ def test_benign_page_with_a_login_box():
     (login,) = e["facts"]
     assert login["title"] == "Có ô đăng nhập" and login["seen"] is None
     assert e["advice"][0] == "Chỉ nhập mật khẩu khi thanh địa chỉ ghi đúng sv.dut.udn.vn."
+    assert e["summary"] == "Hiện tại hệ thống chưa phát hiện bất kỳ dấu hiệu đáng ngờ nào trên trang sv.dut.udn.vn."
     near = build_explanation(scan_result(p=0.09))
     assert near["headline"].endswith("nên cẩn thận") and near["reasons"] == []
 
@@ -122,7 +123,7 @@ def test_benign_from_the_address_alone_says_it_is_not_enough(status, why):
     assert codes(e["reasons"]) == ["public_org"] and e["if_harmed"] is None
     near = build_explanation(scan_result(mode="url", features_used=URL_ONLY, html_status="BOT_CHALLENGE", p=0.09))
     assert near["headline"] == "Chưa đủ thông tin để kết luận" and "sát mức cảnh báo" in near["summary"]
-    assert source_request(e)["items"][-1]["id"] == "A1"
+    assert source_request(e)["items"] == []  # a benign page asks the RAG service nothing
 
 
 def test_missing_content_names_what_was_still_used():
@@ -155,8 +156,8 @@ def test_rag_request_has_fixed_questions_only():
     e = build_explanation(result)
     req = source_request(e, "a" * 32)
     assert req["schema_version"] == "upig-rag-request-v2" and req["case_id"] == "a" * 32
-    assert [i["id"] for i in req["items"]] == ["S2", "S3", "A1"]  # the TLD already has its statistics
-    assert [i.get("code") for i in req["items"]] == ["investment", "messaging", None]
+    assert [i["id"] for i in req["items"]] == ["S2", "S3"]  # the TLD already has its statistics; no advice question
+    assert [i.get("code") for i in req["items"]] == ["investment", "messaging"]
     assert "dut" not in str(req) and "virtual money" not in str(req) and "t.me" not in str(req) and "scan" not in req
     # with the scan: the words of the signs and the numbers, never the address, links or a form target
     full = source_request(e, "a" * 32, result)
@@ -168,7 +169,7 @@ def test_rag_request_has_fixed_questions_only():
     for token in ("dut", "t.me", "secret", "\u202e", "trade_bot"):
         assert token not in str(full)
     benign = source_request(build_explanation(scan_result()))
-    assert [i["id"] for i in benign["items"]] == ["A1"] and "address" in benign["items"][0]["query"]
+    assert benign["items"] == []
 
 
 def rag_body(**kw):
@@ -193,7 +194,7 @@ def test_sources_are_cleaned_and_merged():
     assert out["sources_status"] == "completed" and e["sources_status"] == "pending"
     tld, invest = out["reasons"]
     assert "Interisle" in tld["source"]["title"] and invest["source"]["text"].startswith("Chỉ kẻ lừa đảo")
-    assert out["facts"][0]["source"] is None and out["advice_source"]["text"] is None
+    assert out["facts"][0]["source"] is None and out["advice_source"] is None  # an A1 answer is never shown
     assert out["notes"] and "qwen2.5:3b-instruct" in out["notes"][0]
     with pytest.raises(ValueError):
         clean_sources(rag_body(schema_version="upig-rag-explanation-v1"))
@@ -371,6 +372,16 @@ def test_scan_with_explain_gets_an_explanation(tmp_path, monkeypatch):
         assert c.get("/api/v1/scans/not-an-id/explanation").status_code == 404
 
 
+def test_a_benign_scan_does_not_call_the_rag_service(tmp_path, monkeypatch):
+    with TestClient(create_app(config(tmp_path))) as c:
+        fake = FakeExplainer()
+        c.app.state.scans.explainer = fake
+        job_id, job = start_scan(c, monkeypatch)
+        body = wait_for(c, job["result"]["explanation_url"], lambda b: b["status"] == "completed")
+        assert fake.requests == [] and body["error"] is None
+        assert body["explanation"]["sources_status"] == "completed" and body["explanation"]["advice_source"] is None
+
+
 def test_the_explanation_survives_a_rag_failure(tmp_path, monkeypatch):
     with TestClient(create_app(config(tmp_path))) as c:
         c.app.state.scans.explainer = FakeExplainer(fail=True)
@@ -408,7 +419,7 @@ def test_the_llm_check_runs_before_the_explanation_is_shown(tmp_path, monkeypatc
         assert fake.checks[0]["signs"][0]["code"] == "investment"
         assert "https://" not in str(fake.checks[0])
         body = wait_for(c, job["result"]["explanation_url"], lambda b: b["status"] == "completed")
-        assert [i.get("code") for i in fake.requests[0]["items"]] == ["messaging", None]  # odd_tld has no query
+        assert [i.get("code") for i in fake.requests[0]["items"]] == ["messaging"]  # odd_tld has no query
         assert len(job["result"]["xai"]["signs"]["signs"]) == 3                  # the stored scan keeps all signs
 
         c.app.state.scans.explainer = FakeExplainer(check="fail")
