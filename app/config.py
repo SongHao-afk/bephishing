@@ -45,6 +45,8 @@ class Settings:
     drive_archive_url: str = field(default="", repr=False)
     drive_archive_token: str = field(default="", repr=False)
     drive_archive_timeout_seconds: float = 60
+    # Scan id -> Drive folder of the scan, so an archived scan can be read back (GET /api/v1/scans/{id}/archive).
+    drive_archive_index: str = "data/drive_archive_index.json"
     rag_explain_url: str = ""  # RAGCLAUDE demo server, e.g. http://127.0.0.1:8001; empty = no explanation
     rag_explain_timeout_seconds: float = 240
     # Same value as RAG_API_KEY on the RAG machine; needed when RAG runs on another machine.
@@ -85,6 +87,7 @@ class Settings:
             drive_archive_url=os.getenv("DRIVE_ARCHIVE_URL", "").strip(),
             drive_archive_token=os.getenv("DRIVE_ARCHIVE_TOKEN", "").strip(),
             drive_archive_timeout_seconds=max(5.0, float(os.getenv("DRIVE_ARCHIVE_TIMEOUT_SECONDS", 60))),
+            drive_archive_index=os.getenv("DRIVE_ARCHIVE_INDEX", "data/drive_archive_index.json").strip(),
             rag_explain_url=os.getenv("RAG_EXPLAIN_URL", "").strip(),
             rag_explain_timeout_seconds=max(5.0, float(os.getenv("RAG_EXPLAIN_TIMEOUT_SECONDS", 240))),
             rag_explain_api_key=os.getenv("RAG_EXPLAIN_API_KEY", "").strip(),

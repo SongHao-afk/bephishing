@@ -93,9 +93,9 @@ class ScanManager:
                     job["_explanation_reason"] = reason
                 job.update(status="completed", result=result, completed_at=iso_now(),
                            _updated=time.monotonic())
-            if ask:
-                self.explain_executor.submit(self._add_sources, job_id, explanation, checked)
-            if self.archive is not None:
+            if ask:     # the Drive copy waits for the sources, so it holds the finished explanation
+                self.explain_executor.submit(self._add_sources, job_id, explanation, checked, (url, shot))
+            elif self.archive is not None:
                 self.archive.submit(job_id, url, result, shot, explanation)
         except Exception as exc:
             log.exception("U-PIG scan %s failed", job_id)
@@ -132,19 +132,29 @@ class ScanManager:
             if job and "_explanation" in job:
                 job["_explanation"].update(state)
 
-    def _add_sources(self, job_id: str, explanation: dict, result: dict | None = None):
-        request = source_request(explanation, job_id, result)
-        if not request["items"]:  # no sign to source (a benign page): nothing to ask the RAG service
-            self._set_explanation(job_id, status="completed", explanation={**explanation, "sources_status": "completed"})
-            return
-        self._set_explanation(job_id, status="running")
-        try:
-            sources = self.explainer.sources(request)
-            self._set_explanation(job_id, status="completed", explanation=merge_sources(explanation, sources))
+    def _add_sources(self, job_id: str, explanation: dict, result: dict | None = None,
+                     archive: tuple | None = None):
+        """Ask the RAG service for sources; then, if ``archive`` = (url, screenshot) is given, send the Drive copy.
+        ``result`` is the scan after the LLM sign check. A page with no sign to source (a benign page) does not call
+        the RAG service, but its Drive copy is still sent."""
+        try:  # every failure, even in building the request, still ends the explanation and sends the Drive copy
+            request = source_request(explanation, job_id, result)
+            if request["items"]:
+                self._set_explanation(job_id, status="running")
+                sources = self.explainer.sources(request)
+                self._set_explanation(job_id, status="completed", explanation=merge_sources(explanation, sources))
+            else:
+                self._set_explanation(job_id, status="completed",
+                                      explanation={**explanation, "sources_status": "completed"})
         except Exception as exc:
             log.warning("No sources for the explanation of scan %s: %s", job_id, type(exc).__name__)
             self._set_explanation(job_id, status="completed", error=f"{type(exc).__name__}: {str(exc)[:150]}",
                                   explanation={**explanation, "sources_status": "unavailable"})
+        if archive is not None and self.archive is not None:
+            url, shot = archive
+            with self.lock:
+                final = (self.jobs.get(job_id) or {}).get("_explanation", {}).get("explanation") or explanation
+            self.archive.submit(job_id, url, result, shot, final)
 
     def explanation(self, job_id: str) -> dict | None:
         """State of the scan's explanation; None if the scan is unknown or expired."""

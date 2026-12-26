@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .admin import AdminAuth, TooManyAttempts
-from .archive import DriveArchive
+from .archive import ArchiveError, DriveArchive
 from .bkb import BKBError
 from .config import Settings
 from .explanation import RagExplainer
@@ -188,6 +188,23 @@ def create_app(config: Settings | None = None) -> FastAPI:
         if data is None:
             raise HTTPException(status_code=404, detail="Screenshot not found or expired")
         return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+    @app.get("/api/v1/scans/{scan_id}/archive", tags=["inference"], dependencies=[Depends(require_api_key)])
+    def scan_archive(scan_id: str):
+        """A finished scan read back from its Google Drive folder, for showing an old scan in full after it left
+        this backend's memory: {scan_id, url, scanned_at, result, explanation, screenshot}. result is the scan
+        result without xai, its brand logos carry their image (data_uri); screenshot is a JPEG data URI or null.
+        Takes a few seconds (Google Apps Script). 404: this scan has no Drive copy that can be read back."""
+        check_scan_id(scan_id)
+        if not archive.available():
+            raise HTTPException(status_code=503, detail="The Drive archive is not configured")
+        try:
+            stored = archive.read(scan_id)
+        except ArchiveError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        if stored is None:
+            raise HTTPException(status_code=404, detail="This scan has no Drive copy that can be read back")
+        return stored
 
     @app.get("/api/v1/scans/{scan_id}/explanation", tags=["inference"],
              dependencies=[Depends(require_api_key)])
